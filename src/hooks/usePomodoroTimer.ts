@@ -205,6 +205,67 @@ export function usePomodoroTimer({
     handleTimerComplete(timer, new Date(timer.endsAt));
   }, [timer, handleTimerComplete]);
 
+  // Keep the screen awake while a focus block is running.
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> };
+    };
+    if (!nav.wakeLock) return;
+
+    let active = true;
+    let requesting = false;
+    let sentinel: { release(): Promise<void> } | null = null;
+
+    const release = () => {
+      if (!sentinel) return;
+      const current = sentinel;
+      sentinel = null;
+      void current.release().catch(() => {});
+    };
+
+    const request = async () => {
+      if (!active || requesting || sentinel) return;
+      if (!timer.isRunning || timer.mode !== 'focus') return;
+      if (document.visibilityState !== 'visible') return;
+      requesting = true;
+      try {
+        const lock = await nav.wakeLock?.request('screen');
+        if (!lock) return;
+        if (!active || !timer.isRunning || timer.mode !== 'focus') {
+          void lock.release().catch(() => {});
+          return;
+        }
+        sentinel = lock;
+      } catch {
+        // Wake Lock can be denied by permissions, battery saver, or insecure contexts.
+      } finally {
+        requesting = false;
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void request();
+      } else {
+        release();
+      }
+    };
+
+    if (timer.isRunning && timer.mode === 'focus') {
+      void request();
+    } else {
+      release();
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      release();
+    };
+  }, [timer.isRunning, timer.mode]);
+
   const toggleRun = useCallback(() => {
     setTimer((prev) => {
       const now = Date.now();

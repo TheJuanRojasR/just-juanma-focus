@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ListTodo, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Language } from '../types';
 import { t } from '../i18n/translations';
@@ -11,7 +12,7 @@ interface BottomDockProps {
   onToggleTasks: () => void;
 }
 
-export function BottomDock({
+export const BottomDock = memo(function BottomDock({
   isRunning,
   tasksOpen,
   language,
@@ -53,4 +54,4 @@ export function BottomDock({
       </button>
     </nav>
   );
-}
+});

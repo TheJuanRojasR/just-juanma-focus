@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -28,7 +28,7 @@ interface StatsDashboardProps {
   language: Language;
 }
 
-export function StatsDashboard({
+export const StatsDashboard = memo(function StatsDashboard({
   sessions,
   categories,
   dailyGoalMinutes,
@@ -545,4 +545,4 @@ export function StatsDashboard({
       </section>
     </div>
   );
-}
+});

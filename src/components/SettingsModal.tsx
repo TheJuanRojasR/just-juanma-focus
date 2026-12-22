@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { memo, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Trash2, Upload, Volume2, X } from 'lucide-react';
 import type { AppSettings, Language } from '../types';
 import { t } from '../i18n/translations';
@@ -18,7 +18,7 @@ interface SettingsModalProps {
   onClearAll: () => void;
 }
 
-export function SettingsModal({
+export const SettingsModal = memo(function SettingsModal({
   settings,
   language,
   onClose,
@@ -414,4 +414,4 @@ export function SettingsModal({
       </div>
     </div>
   );
-}
+});

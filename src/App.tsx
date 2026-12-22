@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppSettings, AppState, TimerMode, TimerState } from './types';
+import type { AppState } from './types';
 import { t } from './i18n/translations';
-import {
-  createInitialState,
-  exportBackup,
-  getTodayStr,
-  loadState,
-  saveState,
-  validateAndParseBackup,
-} from './utils/storage';
-import { normalizeDayState, recordBreakCompletion, recordFocusSession } from './utils/appState';
-import {
-  createIdleTimer,
-  getModeDurationSeconds,
-  getRemainingSeconds,
-  loadTimerState,
-  saveTimerState,
-} from './utils/timer';
-import { playChime } from './utils/sound';
-import { calculateFinishAt, generateYouTubeSummary } from './utils/stats';
-import { generateDemoData, mergeDemoData } from './utils/demoData';
+import { loadState, saveState } from './utils/storage';
+import { normalizeDayState } from './utils/appState';
+import { calculateFinishAt } from './utils/stats';
 import { QUOTES } from './data/quotes';
+import { useTodayStr } from './hooks/useTodayStr';
+import { usePomodoroTimer } from './hooks/usePomodoroTimer';
+import { useTaskActions } from './hooks/useTaskActions';
+import { useDataActions } from './hooks/useDataActions';
 import { SideDock } from './components/SideDock';
 import { PomodoroTimer } from './components/PomodoroTimer';
 import { TodoList } from './components/TodoList';
@@ -28,60 +16,6 @@ import { BottomDock } from './components/BottomDock';
 import { StatsDashboard } from './components/StatsDashboard';
 import { RecordingView } from './components/RecordingView';
 import { SettingsModal } from './components/SettingsModal';
-
-function makeId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function useTodayStr(): string {
-  const [today, setToday] = useState(() => getTodayStr());
-
-  useEffect(() => {
-    let timeoutId: number | undefined;
-
-    const refresh = () => {
-      const next = getTodayStr();
-      setToday((prev) => (prev === next ? prev : next));
-    };
-
-    const scheduleMidnightRefresh = () => {
-      const now = new Date();
-      const nextMidnight = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-        0,
-        0,
-        0,
-        50
-      );
-      timeoutId = window.setTimeout(
-        () => {
-          refresh();
-          scheduleMidnightRefresh();
-        },
-        Math.max(1000, nextMidnight.getTime() - now.getTime())
-      );
-    };
-
-    refresh();
-    scheduleMidnightRefresh();
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, []);
-
-  return today;
-}
 
 export default function App() {
   const isObsMode = useMemo(() => {
@@ -95,25 +29,10 @@ export default function App() {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
-
-  const [timer, setTimer] = useState<TimerState>(() => loadTimerState(state.settings));
-  const timerRef = useRef(timer);
-  useEffect(() => {
-    timerRef.current = timer;
-  }, [timer]);
-
-  // Persist the timer snapshot. While running, remaining time is derived from endsAt,
-  // so we only persist on phase/pause/resume transitions instead of every tick.
-  useEffect(() => {
-    saveTimerState(timer);
-  }, [
-    timer.mode,
-    timer.isRunning,
-    timer.endsAt,
-    timer.phaseDurationSeconds,
-    timer.sessionStartedAt,
-    timer.isRunning ? null : timer.secondsLeft,
-  ]);
+  const commitState = useCallback((next: AppState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
 
   const [activeTab, setActiveTab] = useState<'focus' | 'stats'>('focus');
   const [isRecording, setIsRecording] = useState(isObsMode);
@@ -121,11 +40,58 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
+  const toastTimerRef = useRef<number | null>(null);
 
-  const mode = timer.mode;
-  const secondsLeft = timer.secondsLeft;
-  const isRunning = timer.isRunning;
-  const totalSeconds = timer.phaseDurationSeconds;
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const {
+    mode,
+    secondsLeft,
+    isRunning,
+    totalSeconds,
+    toggleRun,
+    reset,
+    changeMode,
+    resetToIdle,
+    applySettings,
+  } = usePomodoroTimer({ stateRef, commitState, showToast });
+
+  const isTaskLocked = mode === 'focus' && (isRunning || secondsLeft < totalSeconds);
+  const isTaskLockedRef = useRef(isTaskLocked);
+  useEffect(() => {
+    isTaskLockedRef.current = isTaskLocked;
+  }, [isTaskLocked]);
+
+  const { addTask, toggleTask, updateTask, selectActive, deleteTask, newDay, copySummary } =
+    useTaskActions({ stateRef, commitState, isTaskLockedRef, showToast });
+
+  const {
+    saveSettings,
+    addCategory,
+    deleteCategory,
+    exportBackupData,
+    importBackup,
+    loadDemo,
+    clearAll,
+    toggleTheme,
+    toggleLanguage,
+  } = useDataActions({
+    stateRef,
+    commitState,
+    resetTimerToIdle: resetToIdle,
+    applyTimerSettings: applySettings,
+    showToast,
+  });
+
+  const lang = state.settings.language;
+  const currentQuote = QUOTES[quoteIdx % QUOTES.length];
+  const enteredFullscreenRef = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -141,26 +107,13 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  const currentQuote = QUOTES[quoteIdx % QUOTES.length];
-
-  const toastTimerRef = useRef<number | null>(null);
-  const enteredFullscreenRef = useRef(false);
-  const completedEndsAtRef = useRef<number | null>(null);
-
-  const lang = state.settings.language;
-
   // Keep daily counters in sync when the local date changes, even if the app sits idle.
   useEffect(() => {
-    setState((prev) => normalizeDayState(prev, todayStr));
-  }, [todayStr]);
-
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
+    const normalized = normalizeDayState(stateRef.current, todayStr);
+    if (normalized !== stateRef.current) {
+      commitState(normalized);
     }
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
-  }, []);
+  }, [todayStr, commitState]);
 
   // Persist state to localStorage
   useEffect(() => {
@@ -234,227 +187,6 @@ export default function App() {
     }
   }, []);
 
-  const logCancelledIfElapsed = useCallback(
-    (snapshot: TimerState) => {
-      if (snapshot.mode !== 'focus') return;
-      const nowMs = Date.now();
-      const remaining = getRemainingSeconds(snapshot, nowMs);
-      const elapsedSeconds = snapshot.phaseDurationSeconds - remaining;
-      if (elapsedSeconds < 60) return;
-
-      const endedAt = new Date(nowMs);
-      const startedAt = snapshot.sessionStartedAt
-        ? new Date(snapshot.sessionStartedAt)
-        : new Date(nowMs - elapsedSeconds * 1000);
-      const updated = recordFocusSession(
-        stateRef.current,
-        {
-          id: makeId('sess'),
-          startedAt,
-          endedAt,
-          plannedMinutes: Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60)),
-          actualMinutes: Math.max(1, Math.floor(elapsedSeconds / 60)),
-          status: 'cancelled',
-        },
-        endedAt
-      );
-      stateRef.current = updated;
-      setState(updated);
-      showToast(t(updated.settings.language, 'sessionCancelledNote'));
-    },
-    [showToast]
-  );
-
-  const handleTimerComplete = useCallback(
-    (snapshot: TimerState, endedAt: Date) => {
-      const current = stateRef.current;
-      const settings = current.settings;
-      const completedMode = snapshot.mode;
-
-      if (settings.soundEnabled) {
-        playChime(
-          completedMode === 'focus' ? 'focusEnd' : 'breakEnd',
-          settings.soundVolume
-        );
-      }
-
-      if (
-        settings.notificationsEnabled &&
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted'
-      ) {
-        new Notification(
-          completedMode === 'focus'
-            ? t(settings.language, 'focusCompletedTitle')
-            : t(settings.language, 'breakCompletedTitle'),
-          {
-            body:
-              completedMode === 'focus'
-                ? t(settings.language, 'focusCompletedBody')
-                : t(settings.language, 'breakCompletedBody'),
-          }
-        );
-      }
-
-      const startNextPhase = (nextMode: TimerMode, autoStart: boolean) => {
-        const duration = getModeDurationSeconds(nextMode, settings);
-        const now = Date.now();
-        const nextTimer: TimerState = {
-          mode: nextMode,
-          secondsLeft: duration,
-          phaseDurationSeconds: duration,
-          isRunning: autoStart,
-          endsAt: autoStart ? now + duration * 1000 : null,
-          sessionStartedAt:
-            nextMode === 'focus' && autoStart ? new Date(now).toISOString() : null,
-        };
-        timerRef.current = nextTimer;
-        setTimer(nextTimer);
-      };
-
-      if (completedMode === 'focus') {
-        const plannedMinutes = Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60));
-        const startedAt = snapshot.sessionStartedAt
-          ? new Date(snapshot.sessionStartedAt)
-          : new Date(endedAt.getTime() - snapshot.phaseDurationSeconds * 1000);
-        const updated = recordFocusSession(
-          current,
-          {
-            id: makeId('sess'),
-            startedAt,
-            endedAt,
-            plannedMinutes,
-            actualMinutes: plannedMinutes,
-            status: 'completed',
-          },
-          new Date()
-        );
-        stateRef.current = updated;
-        setState(updated);
-        showToast(t(settings.language, 'sessionCompletedNote'));
-
-        const interval = Math.max(1, updated.settings.longBreakInterval);
-        const shouldLongBreak =
-          updated.completedFocusBlocksToday > 0 &&
-          updated.completedFocusBlocksToday % interval === 0;
-        startNextPhase(shouldLongBreak ? 'longBreak' : 'shortBreak', settings.autoStartBreaks);
-      } else {
-        const updated = recordBreakCompletion(current, completedMode, new Date());
-        stateRef.current = updated;
-        setState(updated);
-        startNextPhase('focus', settings.autoStartFocus);
-      }
-    },
-    [showToast]
-  );
-
-  // Countdown driven by a real end timestamp so background throttling cannot drift it.
-  useEffect(() => {
-    if (!timer.isRunning || timer.endsAt === null) return;
-    const endsAt = timer.endsAt;
-    const duration = timer.phaseDurationSeconds;
-
-    const update = () => {
-      const remaining = Math.max(
-        0,
-        Math.min(duration, Math.ceil((endsAt - Date.now()) / 1000))
-      );
-      setTimer((prev) => {
-        if (!prev.isRunning || prev.endsAt !== endsAt || prev.secondsLeft === remaining) {
-          return prev;
-        }
-        return { ...prev, secondsLeft: remaining };
-      });
-    };
-
-    update();
-    const id = window.setInterval(update, 250);
-    window.addEventListener('focus', update);
-    document.addEventListener('visibilitychange', update);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('focus', update);
-      document.removeEventListener('visibilitychange', update);
-    };
-  }, [timer.isRunning, timer.endsAt, timer.phaseDurationSeconds]);
-
-  // Trigger completion once when the phase reaches zero (or on resume after expiry).
-  useEffect(() => {
-    if (!timer.isRunning || timer.endsAt === null || timer.secondsLeft > 0) return;
-    if (completedEndsAtRef.current === timer.endsAt) return;
-    completedEndsAtRef.current = timer.endsAt;
-    handleTimerComplete(timer, new Date(timer.endsAt));
-  }, [timer, handleTimerComplete]);
-
-  const handleToggleRun = useCallback(() => {
-    setTimer((prev) => {
-      const now = Date.now();
-      if (prev.isRunning) {
-        const remaining =
-          prev.endsAt !== null
-            ? Math.max(
-                0,
-                Math.min(prev.phaseDurationSeconds, Math.ceil((prev.endsAt - now) / 1000))
-              )
-            : prev.secondsLeft;
-        if (remaining <= 0) return prev;
-        return { ...prev, isRunning: false, endsAt: null, secondsLeft: remaining };
-      }
-
-      if (prev.secondsLeft <= 0) return prev;
-      return {
-        ...prev,
-        isRunning: true,
-        endsAt: now + prev.secondsLeft * 1000,
-        sessionStartedAt:
-          prev.mode === 'focus' && !prev.sessionStartedAt
-            ? new Date(now).toISOString()
-            : prev.sessionStartedAt,
-      };
-    });
-  }, []);
-
-  const handleReset = useCallback(() => {
-    const current = timerRef.current;
-    logCancelledIfElapsed(current);
-    const duration = getModeDurationSeconds(current.mode, stateRef.current.settings);
-    const next: TimerState = {
-      mode: current.mode,
-      secondsLeft: duration,
-      phaseDurationSeconds: duration,
-      isRunning: false,
-      endsAt: null,
-      sessionStartedAt: null,
-    };
-    timerRef.current = next;
-    setTimer(next);
-  }, [logCancelledIfElapsed]);
-
-  const handleModeChange = useCallback(
-    (nextMode: TimerMode) => {
-      const current = timerRef.current;
-      if (nextMode === current.mode) return;
-      if (current.isRunning) {
-        const language = stateRef.current.settings.language;
-        showToast(t(language, 'pauseBeforeModeChange'));
-        return;
-      }
-      logCancelledIfElapsed(current);
-      const duration = getModeDurationSeconds(nextMode, stateRef.current.settings);
-      const next: TimerState = {
-        mode: nextMode,
-        secondsLeft: duration,
-        phaseDurationSeconds: duration,
-        isRunning: false,
-        endsAt: null,
-        sessionStartedAt: null,
-      };
-      timerRef.current = next;
-      setTimer(next);
-    },
-    [logCancelledIfElapsed, showToast]
-  );
-
   // Keyboard shortcuts: Space (Play/Pause), R (Reset), Esc (Close tasks drawer)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -467,203 +199,20 @@ export default function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.code === 'Space') {
         e.preventDefault();
-        handleToggleRun();
+        toggleRun();
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        handleReset();
+        reset();
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [settingsOpen, tasksOpen, handleToggleRun, handleReset]);
+  }, [settingsOpen, tasksOpen, toggleRun, reset]);
 
-  // Task handlers
-  const isTaskLocked = mode === 'focus' && (isRunning || secondsLeft < totalSeconds);
-
-  function handleAddTask(title: string, categoryId: string, estimatedPomodoros: number) {
-    const newTask = {
-      id: makeId('task'),
-      title,
-      categoryId,
-      estimatedPomodoros,
-      completedPomodoros: 0,
-      completed: false,
-      createdAt: new Date().toISOString(),
-      completedAt: null,
-    };
-    setState((prev) => ({
-      ...prev,
-      tasks: [newTask, ...prev.tasks],
-      activeTaskId: isTaskLocked ? prev.activeTaskId : prev.activeTaskId ?? newTask.id,
-    }));
-  }
-
-  function handleToggleTask(id: string) {
-    if (isTaskLocked && id === state.activeTaskId) {
-      showToast(t(lang, 'cannotCompleteActiveLocked'));
-      return;
-    }
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((task) =>
-        task.id === id
-          ? {
-              ...task,
-              completed: !task.completed,
-              completedAt: !task.completed ? new Date().toISOString() : null,
-            }
-          : task
-      ),
-    }));
-  }
-
-  function handleUpdateTask(
-    id: string,
-    title: string,
-    categoryId: string,
-    estimatedPomodoros: number
-  ) {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((task) =>
-        task.id === id ? { ...task, title, categoryId, estimatedPomodoros } : task
-      ),
-    }));
-  }
-
-  function handleSelectActive(id: string | null) {
-    if (isTaskLocked && id !== state.activeTaskId) {
-      showToast(t(lang, 'cannotSwitchActiveLocked'));
-      return;
-    }
-    setState((prev) => ({ ...prev, activeTaskId: id }));
-  }
-
-  function handleDeleteTask(id: string) {
-    if (isTaskLocked && id === state.activeTaskId) {
-      showToast(t(lang, 'cannotDeleteActiveLocked'));
-      return;
-    }
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((task) => task.id !== id),
-      activeTaskId: prev.activeTaskId === id ? null : prev.activeTaskId,
-    }));
-  }
-
-  function handleNewDay() {
-    if (isTaskLocked) {
-      showToast(t(lang, 'newDayBlocked'));
-      return;
-    }
-    setState((prev) => {
-      const remaining = prev.tasks.filter((task) => !task.completed);
-      const activeStillExists = remaining.some((task) => task.id === prev.activeTaskId);
-      return {
-        ...prev,
-        tasks: remaining,
-        activeTaskId: activeStillExists ? prev.activeTaskId : remaining[0]?.id ?? null,
-      };
-    });
-  }
-
-  async function handleCopySummary() {
-    const text = generateYouTubeSummary(
-      todayStr,
-      state.sessions,
-      state.tasks,
-      state.categories,
-      lang
-    );
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast(t(lang, 'summaryCopied'));
-    } catch {
-      showToast(t(lang, 'copyFailed'));
-    }
-  }
-
-  // Settings / Categories / Data handlers
-  function handleSaveSettings(next: AppSettings) {
-    setState((prev) => ({ ...prev, settings: next }));
-    setTimer((prev) => {
-      const isActive =
-        prev.isRunning ||
-        prev.secondsLeft < prev.phaseDurationSeconds ||
-        prev.sessionStartedAt !== null;
-      if (isActive) return prev;
-      const duration = getModeDurationSeconds(prev.mode, next);
-      if (prev.secondsLeft === duration && prev.phaseDurationSeconds === duration) {
-        return prev;
-      }
-      return { ...prev, secondsLeft: duration, phaseDurationSeconds: duration };
-    });
-  }
-
-  function handleAddCategory(name: string): boolean {
-    const exists = state.categories.some((c) => c.name.toLowerCase() === name.toLowerCase());
-    if (exists) return false;
-    const cat = { id: makeId('cat'), name, isDefault: false };
-    setState((prev) => ({ ...prev, categories: [...prev.categories, cat] }));
-    return true;
-  }
-
-  function handleDeleteCategory(id: string) {
-    const hasTasks = state.tasks.some((task) => task.categoryId === id);
-    if (hasTasks) {
-      showToast(t(lang, 'cannotDeleteTagWithTasks'));
-      return;
-    }
-    setState((prev) => {
-      if (prev.tasks.some((task) => task.categoryId === id)) return prev;
-      return {
-        ...prev,
-        categories: prev.categories.filter((c) => c.id !== id),
-      };
-    });
-  }
-
-  const resetTimerToIdle = useCallback((settings: AppSettings) => {
-    const next = createIdleTimer('focus', settings);
-    completedEndsAtRef.current = null;
-    timerRef.current = next;
-    setTimer(next);
-  }, []);
-
-  function handleImportBackup(jsonText: string) {
-    const result = validateAndParseBackup(jsonText);
-    if (!result.ok) return { ok: false as const };
-    stateRef.current = result.state;
-    setState(result.state);
-    resetTimerToIdle(result.state.settings);
-    return {
-      ok: true as const,
-      sessions: result.state.sessions.length,
-      tasks: result.state.tasks.length,
-    };
-  }
-
-  function handleLoadDemo() {
-    const demo = generateDemoData();
-    const updated = mergeDemoData(stateRef.current, demo);
-    stateRef.current = updated;
-    setState(updated);
-    resetTimerToIdle(updated.settings);
-  }
-
-  function handleClearAll() {
-    const previous = stateRef.current;
-    const fresh = createInitialState();
-    const settings: AppSettings = {
-      ...fresh.settings,
-      theme: previous.settings.theme,
-      language: previous.settings.language,
-    };
-    const updated: AppState = { ...fresh, settings };
-    stateRef.current = updated;
-    setState(updated);
-    resetTimerToIdle(settings);
-  }
+  const closeTasks = useCallback(() => setTasksOpen(false), []);
+  const toggleTasks = useCallback(() => setTasksOpen((prev) => !prev), []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   // Computed metrics for today
   const todaySessions = useMemo(
@@ -689,16 +238,6 @@ export default function App() {
     [state.tasks, state.settings, mode, secondsLeft]
   );
 
-  const handleToggleTheme = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
-      },
-    }));
-  }, []);
-
   if (isRecording) {
     return (
       <RecordingView
@@ -716,8 +255,8 @@ export default function App() {
         todayMinutes={todayMinutes}
         todayBlocks={todaySessions.length}
         quote={currentQuote}
-        onToggleRun={handleToggleRun}
-        onToggleTheme={handleToggleTheme}
+        onToggleRun={toggleRun}
+        onToggleTheme={toggleTheme}
         onExit={handleExitRecording}
       />
     );
@@ -731,17 +270,9 @@ export default function App() {
         language={lang}
         onTabChange={setActiveTab}
         onEnterRecording={handleEnterRecording}
-        onToggleTheme={handleToggleTheme}
-        onToggleLanguage={() =>
-          setState((prev) => ({
-            ...prev,
-            settings: {
-              ...prev.settings,
-              language: prev.settings.language === 'es' ? 'en' : 'es',
-            },
-          }))
-        }
-        onOpenSettings={() => setSettingsOpen(true)}
+        onToggleTheme={toggleTheme}
+        onToggleLanguage={toggleLanguage}
+        onOpenSettings={openSettings}
       />
 
       <main className={`main-container ${activeTab === 'focus' ? 'focus-main' : 'stats-main'}`}>
@@ -763,7 +294,7 @@ export default function App() {
               shortBreak: breakCounts.shortBreak,
               longBreak: breakCounts.longBreak,
             }}
-            onModeChange={handleModeChange}
+            onModeChange={changeMode}
           />
         ) : (
           <StatsDashboard
@@ -780,29 +311,29 @@ export default function App() {
           isRunning={isRunning}
           tasksOpen={tasksOpen}
           language={lang}
-          onToggleRun={handleToggleRun}
-          onReset={handleReset}
-          onToggleTasks={() => setTasksOpen((prev) => !prev)}
+          onToggleRun={toggleRun}
+          onReset={reset}
+          onToggleTasks={toggleTasks}
         />
       )}
 
       <TodoList
         isOpen={tasksOpen}
-        onClose={() => setTasksOpen(false)}
+        onClose={closeTasks}
         tasks={state.tasks}
         categories={state.categories}
         activeTaskId={state.activeTaskId}
         isTaskLocked={isTaskLocked}
         language={lang}
-        onAddTask={handleAddTask}
-        onToggleTask={handleToggleTask}
-        onSelectActive={handleSelectActive}
-        onUpdateTask={handleUpdateTask}
-        onDeleteTask={handleDeleteTask}
-        onNewDay={handleNewDay}
-        onCopySummary={handleCopySummary}
-        onAddCategory={handleAddCategory}
-        onDeleteCategory={handleDeleteCategory}
+        onAddTask={addTask}
+        onToggleTask={toggleTask}
+        onSelectActive={selectActive}
+        onUpdateTask={updateTask}
+        onDeleteTask={deleteTask}
+        onNewDay={newDay}
+        onCopySummary={copySummary}
+        onAddCategory={addCategory}
+        onDeleteCategory={deleteCategory}
       />
 
       {activeTab !== 'focus' && (
@@ -815,12 +346,12 @@ export default function App() {
         <SettingsModal
           settings={state.settings}
           language={lang}
-          onClose={() => setSettingsOpen(false)}
-          onSaveSettings={handleSaveSettings}
-          onExportBackup={() => exportBackup(state)}
-          onImportBackup={handleImportBackup}
-          onLoadDemo={handleLoadDemo}
-          onClearAll={handleClearAll}
+          onClose={closeSettings}
+          onSaveSettings={saveSettings}
+          onExportBackup={exportBackupData}
+          onImportBackup={importBackup}
+          onLoadDemo={loadDemo}
+          onClearAll={clearAll}
         />
       )}
 

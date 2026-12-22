@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { BarChart3, Moon, Settings, Sun, Timer, Video } from 'lucide-react';
 import type { Language, ThemeMode } from '../types';
 import { t } from '../i18n/translations';
@@ -13,7 +14,7 @@ interface SideDockProps {
   onOpenSettings: () => void;
 }
 
-export function SideDock({
+export const SideDock = memo(function SideDock({
   activeTab,
   theme,
   language,
@@ -92,4 +93,4 @@ export function SideDock({
       </div>
     </aside>
   );
-}
+});

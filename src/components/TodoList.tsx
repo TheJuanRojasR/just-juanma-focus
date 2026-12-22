@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { memo, useState, type FormEvent } from 'react';
 import {
   Check,
   ClipboardCopy,
@@ -38,7 +38,7 @@ interface TodoListProps {
 
 type DrawerPanel = 'none' | 'search' | 'filter' | 'categories';
 
-export function TodoList({
+export const TodoList = memo(function TodoList({
   isOpen,
   onClose,
   tasks,
@@ -522,4 +522,4 @@ export function TodoList({
       </aside>
     </>
   );
-}
+});

@@ -32,12 +32,77 @@ export function SettingsModal({
   const [draft, setDraft] = useState<AppSettings>({ ...settings });
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
 
   // Keep the draft in sync when data operations replace settings from outside
   // (backup import, clear all) so a later save cannot overwrite imported values.
   useEffect(() => {
     setDraft({ ...settings });
   }, [settings]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(settings);
+
+  function requestClose() {
+    if (isDirty && !window.confirm(t(language, 'discardSettingsConfirm'))) return;
+    onCloseRef.current();
+  }
+
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
+  useEffect(() => {
+    const previousActive = document.activeElement as HTMLElement | null;
+    const modal = modalRef.current;
+
+    const getFocusable = () => {
+      if (!modal) return [] as HTMLElement[];
+      return Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+    };
+
+    getFocusable()[0]?.focus();
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        requestCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = getFocusable();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (active === first || !modal?.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !modal?.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      previousActive?.focus?.();
+    };
+  }, []);
 
   function handleSave() {
     onSaveSettings({
@@ -92,11 +157,20 @@ export function SettingsModal({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+    <div className="modal-backdrop" onClick={requestClose}>
+      <div
+        ref={modalRef}
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+      >
         <div className="modal-header">
-          <h2 className="card-title">{t(language, 'settingsTitle')}</h2>
-          <button type="button" className="task-icon-btn" onClick={onClose} aria-label={t(language, 'close')}>
+          <h2 id="settings-modal-title" className="card-title">
+            {t(language, 'settingsTitle')}
+          </h2>
+          <button type="button" className="task-icon-btn" onClick={requestClose} aria-label={t(language, 'close')}>
             <X size={18} />
           </button>
         </div>
@@ -176,22 +250,24 @@ export function SettingsModal({
               </label>
 
               <div className="toggle-row">
-                <span>{t(language, 'autoStartBreaks')}</span>
+                <span id="setting-auto-start-breaks">{t(language, 'autoStartBreaks')}</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={draft.autoStartBreaks}
+                  aria-labelledby="setting-auto-start-breaks"
                   className={`toggle-switch ${draft.autoStartBreaks ? 'on' : ''}`}
                   onClick={() => setDraft({ ...draft, autoStartBreaks: !draft.autoStartBreaks })}
                 />
               </div>
 
               <div className="toggle-row">
-                <span>{t(language, 'autoStartFocus')}</span>
+                <span id="setting-auto-start-focus">{t(language, 'autoStartFocus')}</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={draft.autoStartFocus}
+                  aria-labelledby="setting-auto-start-focus"
                   className={`toggle-switch ${draft.autoStartFocus ? 'on' : ''}`}
                   onClick={() => setDraft({ ...draft, autoStartFocus: !draft.autoStartFocus })}
                 />
@@ -202,11 +278,12 @@ export function SettingsModal({
           {tab === 'audio' && (
             <>
               <div className="toggle-row">
-                <span>{t(language, 'soundEnabled')}</span>
+                <span id="setting-sound-enabled">{t(language, 'soundEnabled')}</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={draft.soundEnabled}
+                  aria-labelledby="setting-sound-enabled"
                   className={`toggle-switch ${draft.soundEnabled ? 'on' : ''}`}
                   onClick={() => setDraft({ ...draft, soundEnabled: !draft.soundEnabled })}
                 />
@@ -223,6 +300,7 @@ export function SettingsModal({
                   max={1}
                   step={0.05}
                   value={draft.soundVolume}
+                  aria-label={t(language, 'soundVolume')}
                   onChange={(e) => setDraft({ ...draft, soundVolume: Number(e.target.value) })}
                 />
                 <div>
@@ -238,11 +316,12 @@ export function SettingsModal({
               </div>
 
               <div className="toggle-row">
-                <span>{t(language, 'notificationsEnabled')}</span>
+                <span id="setting-notifications-enabled">{t(language, 'notificationsEnabled')}</span>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={draft.notificationsEnabled}
+                  aria-labelledby="setting-notifications-enabled"
                   className={`toggle-switch ${draft.notificationsEnabled ? 'on' : ''}`}
                   onClick={toggleNotifications}
                 />
@@ -317,11 +396,15 @@ export function SettingsModal({
             </>
           )}
 
-          {statusMsg && <div className="status-msg">{statusMsg}</div>}
+          {statusMsg && (
+            <div className="status-msg" role="status" aria-live="polite">
+              {statusMsg}
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn-small outline" onClick={onClose}>
+          <button type="button" className="btn-small outline" onClick={requestClose}>
             {t(language, 'close')}
           </button>
           <button type="button" className="btn-small" onClick={handleSave}>

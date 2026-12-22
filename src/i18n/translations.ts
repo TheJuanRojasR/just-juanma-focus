@@ -145,6 +145,7 @@ export const translations = {
     dataCleared: 'Todos los datos fueron eliminados.',
     close: 'Cerrar',
     saveSettings: 'Guardar',
+    discardSettingsConfirm: '¿Descartar los cambios sin guardar?',
 
     // Recording view
     recordingHint: 'Mueve el cursor aquí para ver controles',
@@ -308,6 +309,7 @@ export const translations = {
     dataCleared: 'All data cleared.',
     close: 'Close',
     saveSettings: 'Save',
+    discardSettingsConfirm: 'Discard unsaved changes?',
 
     // Recording view
     recordingHint: 'Move cursor here to show controls',

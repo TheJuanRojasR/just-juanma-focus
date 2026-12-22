@@ -49,6 +49,7 @@ export interface MilestoneProjection {
   targetHours: number;
   totalHours: number;
   remainingHours: number;
+  progressPercentage: number;
   estimatedDate: Date | null;
   daysAway: number | null;
 }
@@ -215,8 +216,12 @@ export function calculateProductiveSlot(sessions: SessionRecord[]): ProductiveSl
   return totals[best] > 0 ? best : null;
 }
 
-export function getRecentDailyAverage(sessions: SessionRecord[], days = 14): number {
-  const today = new Date();
+export function getRecentDailyAverage(
+  sessions: SessionRecord[],
+  days = 14,
+  now: Date = new Date()
+): number {
+  const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const start = new Date(today);
   start.setDate(start.getDate() - (days - 1));
@@ -224,12 +229,26 @@ export function getRecentDailyAverage(sessions: SessionRecord[], days = 14): num
   const todayKey = getTodayStr(today);
 
   let totalMinutes = 0;
+  let earliestKey: string | null = null;
   for (const s of sessions) {
-    if (s.status === 'completed' && s.date >= startKey && s.date <= todayKey) {
+    if (s.status !== 'completed' || s.actualMinutes <= 0 || s.date > todayKey) continue;
+    if (!earliestKey || s.date < earliestKey) {
+      earliestKey = s.date;
+    }
+    if (s.date >= startKey) {
       totalMinutes += s.actualMinutes;
     }
   }
-  return totalMinutes / days;
+
+  if (totalMinutes <= 0 || !earliestKey) return 0;
+
+  const earliest = parseDateKey(earliestKey);
+  const elapsedDays = Math.max(
+    1,
+    Math.round((today.getTime() - earliest.getTime()) / 86400000) + 1
+  );
+  const denominator = Math.min(days, elapsedDays);
+  return totalMinutes / denominator;
 }
 
 export function calculateConsistency(
@@ -353,9 +372,14 @@ export function calculateMilestoneProjection(sessions: SessionRecord[]): Milesto
     .reduce((acc, s) => acc + s.actualMinutes, 0);
   const totalHours = Number((totalMinutes / 60).toFixed(1));
   const stepHours = 50;
-  const targetHours = (Math.floor(totalHours / stepHours) + 1) * stepHours;
+  const stepMinutes = stepHours * 60;
+  const targetHours = (Math.floor(totalMinutes / stepMinutes) + 1) * stepHours;
   const remainingMinutes = targetHours * 60 - totalMinutes;
   const remainingHours = Number(Math.max(0, remainingMinutes / 60).toFixed(1));
+  const progressPercentage = Math.min(
+    100,
+    Math.max(0, ((totalMinutes % stepMinutes) / stepMinutes) * 100)
+  );
 
   const dailyPace = getRecentDailyAverage(sessions, 14);
   if (dailyPace <= 0) {
@@ -363,6 +387,7 @@ export function calculateMilestoneProjection(sessions: SessionRecord[]): Milesto
       targetHours,
       totalHours,
       remainingHours,
+      progressPercentage,
       estimatedDate: null,
       daysAway: null,
     };
@@ -376,6 +401,7 @@ export function calculateMilestoneProjection(sessions: SessionRecord[]): Milesto
     targetHours,
     totalHours,
     remainingHours,
+    progressPercentage,
     estimatedDate,
     daysAway,
   };
@@ -413,7 +439,8 @@ export function calculateFinishAt(
   tasks: Task[],
   settings: AppSettings,
   mode: TimerMode,
-  secondsLeft: number
+  secondsLeft: number,
+  completedBlocksToday = 0
 ): string | null {
   const remainingPomodoros = tasks
     .filter((task) => !task.completed)
@@ -421,17 +448,33 @@ export function calculateFinishAt(
 
   if (remainingPomodoros === 0) return null;
 
-  let totalSeconds = secondsLeft;
-  const extraBlocks = mode === 'focus' ? Math.max(0, remainingPomodoros - 1) : remainingPomodoros;
+  const interval = Math.max(1, settings.longBreakInterval);
+  const focusSeconds = Math.max(0, settings.focusMinutes) * 60;
+  const breakSeconds = (completedBlocks: number) =>
+    (completedBlocks > 0 && completedBlocks % interval === 0
+      ? settings.longBreakMinutes
+      : settings.shortBreakMinutes) * 60;
 
-  for (let i = 1; i <= extraBlocks; i++) {
-    totalSeconds += settings.focusMinutes * 60;
-    if (i < extraBlocks) {
-      const breakMin =
-        i % settings.longBreakInterval === 0
-          ? settings.longBreakMinutes
-          : settings.shortBreakMinutes;
-      totalSeconds += breakMin * 60;
+  let totalSeconds = Math.max(0, secondsLeft);
+  let completedBlocks = Math.max(0, completedBlocksToday);
+
+  if (mode === 'focus') {
+    // Current focus block counts as the first remaining block.
+    const futureBlocks = Math.max(0, remainingPomodoros - 1);
+    completedBlocks += 1;
+    for (let block = 0; block < futureBlocks; block++) {
+      totalSeconds += breakSeconds(completedBlocks);
+      totalSeconds += focusSeconds;
+      completedBlocks += 1;
+    }
+  } else {
+    // Current break remainder is already included in secondsLeft.
+    for (let block = 0; block < remainingPomodoros; block++) {
+      totalSeconds += focusSeconds;
+      completedBlocks += 1;
+      if (block < remainingPomodoros - 1) {
+        totalSeconds += breakSeconds(completedBlocks);
+      }
     }
   }
 

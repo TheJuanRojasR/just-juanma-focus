@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Category, SessionRecord } from '../../types';
 import { getTodayStr } from '../date';
 import {
@@ -13,7 +13,10 @@ import {
   formatMinutesHuman,
   getDaysInMonth,
   getMonthSessions,
+  getRecentDailyAverage,
+  calculateFinishAt,
 } from '../stats';
+import { DEFAULT_SETTINGS } from '../storage';
 
 function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
   return {
@@ -211,5 +214,108 @@ describe('calculateCategoryDistribution', () => {
 
   it('returns an empty list when there are no completed minutes', () => {
     expect(calculateCategoryDistribution([], categories)).toEqual([]);
+  });
+});
+
+describe('getRecentDailyAverage', () => {
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+
+  it('returns zero without completed minutes', () => {
+    expect(getRecentDailyAverage([], 14, now)).toBe(0);
+    expect(
+      getRecentDailyAverage([makeSession({ date: '2026-12-22', status: 'cancelled' })], 14, now)
+    ).toBe(0);
+  });
+
+  it('uses the days since first activity for new users', () => {
+    const sessions = [
+      makeSession({ id: 'a', date: '2026-12-22', actualMinutes: 45 }),
+      makeSession({ id: 'b', date: '2026-12-21', actualMinutes: 45 }),
+      makeSession({ id: 'c', date: '2026-12-20', actualMinutes: 30 }),
+    ];
+    expect(getRecentDailyAverage(sessions, 14, now)).toBe(40);
+  });
+
+  it('uses the full window for established users', () => {
+    const sessions = [
+      makeSession({ id: 'old', date: '2026-10-01', actualMinutes: 50 }),
+      makeSession({ id: 'recent', date: '2026-12-22', actualMinutes: 70 }),
+      makeSession({ id: 'future', date: '2026-12-23', actualMinutes: 999 }),
+    ];
+    expect(getRecentDailyAverage(sessions, 14, now)).toBe(5);
+  });
+});
+
+describe('calculateMilestoneProjection boundaries', () => {
+  it('does not skip the next milestone because of hour rounding', () => {
+    const result = calculateMilestoneProjection([
+      makeSession({ id: 'almost-50', date: dateOffset(0), actualMinutes: 2998 }),
+    ]);
+    expect(result.targetHours).toBe(50);
+    expect(result.totalHours).toBe(50);
+    expect(result.remainingHours).toBe(0);
+    expect(result.progressPercentage).toBeCloseTo(99.93, 1);
+  });
+
+  it('moves to the next milestone when landing exactly on the boundary', () => {
+    const result = calculateMilestoneProjection([
+      makeSession({ id: 'exactly-50', date: dateOffset(0), actualMinutes: 3000 }),
+    ]);
+    expect(result.targetHours).toBe(100);
+    expect(result.progressPercentage).toBe(0);
+  });
+});
+
+describe('calculateFinishAt', () => {
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    focusMinutes: 50,
+    shortBreakMinutes: 10,
+    longBreakMinutes: 20,
+    longBreakInterval: 4,
+  };
+  const pendingTask = (estimatedPomodoros: number) => ({
+    id: 'task',
+    title: 'Task',
+    categoryId: '',
+    estimatedPomodoros,
+    completedPomodoros: 0,
+    completed: false,
+    createdAt: '2026-12-22T09:00:00.000Z',
+    completedAt: null,
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('returns null when there are no pending pomodoros', () => {
+    expect(calculateFinishAt([], settings, 'focus', 3000)).toBeNull();
+    expect(
+      calculateFinishAt(
+        [{ ...pendingTask(1), completed: true, completedPomodoros: 1 }],
+        settings,
+        'focus',
+        3000
+      )
+    ).toBeNull();
+  });
+
+  it('adds the break between the current focus and the next one', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    expect(calculateFinishAt([pendingTask(2)], settings, 'focus', 3000, 0)).toBe('11:50');
+  });
+
+  it('aligns long breaks with the completed block count', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    expect(calculateFinishAt([pendingTask(3)], settings, 'focus', 3000, 3)).toBe('13:00');
+  });
+
+  it('plans remaining blocks from a break mode', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
+    expect(calculateFinishAt([pendingTask(2)], settings, 'shortBreak', 600, 0)).toBe('12:00');
   });
 });

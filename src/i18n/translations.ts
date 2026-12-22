@@ -84,7 +84,7 @@ export const translations = {
     noDataYet: 'Sin datos',
 
     probSectionTitle: 'Probabilidades y proyecciones',
-    goalProbability: 'Probabilidad de cumplir la meta mensual',
+    goalProbability: 'Probabilidad estimada de cumplir la meta mensual',
     goalTargetDetail: 'Meta mensual: {target}h · Actual: {current}h',
     paceDetail: 'Ritmo últimos 14 días: {avg} min/día · Necesitas: {req} min/día',
     goalAlreadyMet: '¡Meta mensual alcanzada! Sigue sumando constancia.',
@@ -296,7 +296,7 @@ export const translations = {
     noDataYet: 'No data',
 
     probSectionTitle: 'Probabilities & projections',
-    goalProbability: 'Probability of hitting monthly goal',
+    goalProbability: 'Estimated probability of hitting monthly goal',
     goalTargetDetail: 'Monthly goal: {target}h · Current: {current}h',
     paceDetail: 'Last 14d pace: {avg} min/day · Required: {req} min/day',
     goalAlreadyMet: 'Monthly goal reached! Keep building consistency.',

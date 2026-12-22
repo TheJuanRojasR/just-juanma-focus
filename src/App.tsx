@@ -259,8 +259,8 @@ export default function App() {
     [state.tasks, state.activeTaskId]
   );
   const finishAt = useMemo(
-    () => calculateFinishAt(state.tasks, state.settings, mode, secondsLeft),
-    [state.tasks, state.settings, mode, secondsLeft]
+    () => calculateFinishAt(state.tasks, state.settings, mode, secondsLeft, todaySessions.length),
+    [state.tasks, state.settings, mode, secondsLeft, todaySessions.length]
   );
 
   if (isRecording) {

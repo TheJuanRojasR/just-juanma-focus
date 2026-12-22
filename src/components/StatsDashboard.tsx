@@ -289,7 +289,7 @@ export const StatsDashboard = memo(function StatsDashboard({
               <div
                 className="progress-fill"
                 style={{
-                  width: `${Math.min(100, ((milestone.totalHours % 50) / 50) * 100)}%`,
+                  width: `${milestone.progressPercentage}%`,
                 }}
               />
             </div>

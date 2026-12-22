@@ -146,9 +146,14 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', state.settings.theme);
     document.documentElement.lang = state.settings.language;
     document.body.classList.toggle('obs-transparent', isObsMode);
+    const isLight = state.settings.theme === 'light';
     const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (favicon) {
-      favicon.href = state.settings.theme === 'light' ? './logo-light.png' : './logo-dark.png';
+      favicon.href = isLight ? './favicon-light.png' : './favicon-dark.png';
+    }
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.content = isLight ? '#f7f7f7' : '#0a0a0a';
     }
     return () => {
       document.body.classList.remove('obs-transparent');

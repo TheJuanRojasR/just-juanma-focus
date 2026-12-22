@@ -24,7 +24,7 @@ export function SideDock({
   onOpenSettings,
 }: SideDockProps) {
   return (
-    <aside className="side-dock" aria-label="App utilities">
+    <aside className="side-dock" aria-label={t(language, 'appUtilities')}>
       <div className="side-dock-group">
         <button
           type="button"

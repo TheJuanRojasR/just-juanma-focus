@@ -20,7 +20,7 @@ export function BottomDock({
   onToggleTasks,
 }: BottomDockProps) {
   return (
-    <nav className="bottom-dock" aria-label="Timer controls">
+    <nav className="bottom-dock" aria-label={t(language, 'timerControls')}>
       <button
         type="button"
         className="dock-icon-btn"

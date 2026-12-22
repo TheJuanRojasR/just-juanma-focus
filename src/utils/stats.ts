@@ -378,7 +378,8 @@ export function calculateMilestoneProjection(sessions: SessionRecord[]): Milesto
 
 export function calculateCategoryDistribution(
   sessions: SessionRecord[],
-  categories: Category[]
+  categories: Category[],
+  language: Language = 'es'
 ): CategoryDistributionItem[] {
   const completed = sessions.filter((s) => s.status === 'completed');
   const totalMinutes = completed.reduce((acc, s) => acc + s.actualMinutes, 0);
@@ -395,7 +396,7 @@ export function calculateCategoryDistribution(
   return Array.from(totals.entries())
     .map(([categoryId, minutes]) => ({
       categoryId,
-      name: catNameMap.get(categoryId) ?? 'General',
+      name: catNameMap.get(categoryId) ?? t(language, 'noTag'),
       minutes: Math.round(minutes),
       hours: Number((minutes / 60).toFixed(1)),
       percentage: Math.round((minutes / totalMinutes) * 100),
@@ -461,7 +462,7 @@ export function generateYouTubeSummary(
   } else {
     for (const task of tasks) {
       const mark = task.completed ? '[x]' : '[ ]';
-      const cat = catMap.get(task.categoryId) ?? 'General';
+      const cat = catMap.get(task.categoryId) ?? t(lang, 'noTag');
       lines.push(`${mark} ${task.title} (${cat}) — ${task.completedPomodoros}/${task.estimatedPomodoros}`);
     }
   }

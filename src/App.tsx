@@ -436,11 +436,7 @@ export default function App() {
       if (nextMode === current.mode) return;
       if (current.isRunning) {
         const language = stateRef.current.settings.language;
-        showToast(
-          language === 'es'
-            ? 'Pausa el temporizador antes de cambiar de modo.'
-            : 'Pause the timer before switching modes.'
-        );
+        showToast(t(language, 'pauseBeforeModeChange'));
         return;
       }
       logCancelledIfElapsed(current);
@@ -504,11 +500,7 @@ export default function App() {
 
   function handleToggleTask(id: string) {
     if (isTaskLocked && id === state.activeTaskId) {
-      showToast(
-        lang === 'es'
-          ? 'No puedes completar la tarea activa mientras el temporizador está en curso.'
-          : 'Cannot complete the active task while the focus timer is in progress.'
-      );
+      showToast(t(lang, 'cannotCompleteActiveLocked'));
       return;
     }
     setState((prev) => ({
@@ -541,11 +533,7 @@ export default function App() {
 
   function handleSelectActive(id: string | null) {
     if (isTaskLocked && id !== state.activeTaskId) {
-      showToast(
-        lang === 'es'
-          ? 'No puedes cambiar ni quitar la tarea mientras el temporizador está en curso.'
-          : 'Cannot switch or clear the task while the focus timer is in progress.'
-      );
+      showToast(t(lang, 'cannotSwitchActiveLocked'));
       return;
     }
     setState((prev) => ({ ...prev, activeTaskId: id }));
@@ -553,11 +541,7 @@ export default function App() {
 
   function handleDeleteTask(id: string) {
     if (isTaskLocked && id === state.activeTaskId) {
-      showToast(
-        lang === 'es'
-          ? 'No puedes eliminar la tarea activa mientras el temporizador está en curso.'
-          : 'Cannot delete the active task while the focus timer is in progress.'
-      );
+      showToast(t(lang, 'cannotDeleteActiveLocked'));
       return;
     }
     setState((prev) => ({
@@ -569,11 +553,7 @@ export default function App() {
 
   function handleNewDay() {
     if (isTaskLocked) {
-      showToast(
-        lang === 'es'
-          ? 'Termina o reinicia el bloque antes de iniciar un nuevo día.'
-          : 'Finish or reset the current block before starting a new day.'
-      );
+      showToast(t(lang, 'newDayBlocked'));
       return;
     }
     setState((prev) => {
@@ -631,11 +611,7 @@ export default function App() {
   function handleDeleteCategory(id: string) {
     const hasTasks = state.tasks.some((task) => task.categoryId === id);
     if (hasTasks) {
-      showToast(
-        lang === 'es'
-          ? 'No puedes eliminar una etiqueta con tareas asignadas.'
-          : 'Cannot delete a tag that has assigned tasks.'
-      );
+      showToast(t(lang, 'cannotDeleteTagWithTasks'));
       return;
     }
     setState((prev) => {

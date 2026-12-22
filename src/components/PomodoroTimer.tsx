@@ -55,7 +55,7 @@ export function PomodoroTimer({
   const { mm, ss } = splitClock(secondsLeft);
 
   return (
-    <section className="focus-stage" aria-label="Pomodoro timer">
+    <section className="focus-stage" aria-label={t(language, 'pomodoroTimerAria')}>
       <div className="mode-tabs-inline" role="tablist">
         {(['focus', 'shortBreak', 'longBreak'] as TimerMode[]).map((tabMode) => {
           const isActive = mode === tabMode;
@@ -74,13 +74,7 @@ export function PomodoroTimer({
               aria-selected={isActive}
               disabled={isBlocked}
               className={`mode-tab-inline ${isActive ? 'active' : ''}`}
-              title={
-                isBlocked
-                  ? language === 'es'
-                    ? 'Pausa el temporizador antes de cambiar de modo'
-                    : 'Pause the timer before switching modes'
-                  : undefined
-              }
+              title={isBlocked ? t(language, 'pauseBeforeModeChange') : undefined}
               onClick={() => onModeChange(tabMode)}
             >
               <span>{label}</span>

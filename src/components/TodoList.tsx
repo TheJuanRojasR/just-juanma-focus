@@ -162,8 +162,8 @@ export function TodoList({
               type="button"
               className={`task-icon-btn ${openPanel === 'search' || q ? 'is-active' : ''}`}
               onClick={() => togglePanel('search')}
-              aria-label={language === 'es' ? 'Buscar tareas' : 'Search tasks'}
-              title={language === 'es' ? 'Buscar tareas' : 'Search tasks'}
+              aria-label={t(language, 'searchTasks')}
+              title={t(language, 'searchTasks')}
             >
               <Search size={15} />
             </button>
@@ -172,8 +172,8 @@ export function TodoList({
               type="button"
               className={`task-icon-btn ${openPanel === 'filter' || filterCat !== 'all' ? 'is-active' : ''}`}
               onClick={() => togglePanel('filter')}
-              aria-label={language === 'es' ? 'Filtrar por etiqueta' : 'Filter by tag'}
-              title={language === 'es' ? 'Filtrar por etiqueta' : 'Filter by tag'}
+              aria-label={t(language, 'filterByTag')}
+              title={t(language, 'filterByTag')}
             >
               <SlidersHorizontal size={15} />
             </button>
@@ -182,8 +182,8 @@ export function TodoList({
               type="button"
               className={`task-icon-btn ${openPanel === 'categories' ? 'is-active' : ''}`}
               onClick={() => togglePanel('categories')}
-              aria-label={language === 'es' ? 'Etiquetas' : 'Tags'}
-              title={language === 'es' ? 'Etiquetas' : 'Tags'}
+              aria-label={t(language, 'tags')}
+              title={t(language, 'tags')}
             >
               <Tag size={15} />
             </button>
@@ -205,7 +205,7 @@ export function TodoList({
             <input
               type="text"
               className="input drawer-search-input"
-              placeholder={language === 'es' ? 'Buscar tarea...' : 'Search task...'}
+              placeholder={t(language, 'searchTaskPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               autoFocus
@@ -214,7 +214,7 @@ export function TodoList({
         )}
 
         {openPanel === 'filter' && (
-          <div className="filter-pills" role="group" aria-label="Filter by tag">
+          <div className="filter-pills" role="group" aria-label={t(language, 'filterByTag')}>
             <button
               type="button"
               className={`filter-pill ${filterCat === 'all' ? 'active' : ''}`}
@@ -262,7 +262,7 @@ export function TodoList({
             <div className="cat-list">
               {categories.length === 0 ? (
                 <div className="empty-state">
-                  {language === 'es' ? 'Aún no has creado etiquetas.' : 'No tags created yet.'}
+                  {t(language, 'noTagsYet')}
                 </div>
               ) : (
                 categories.map((cat) => {
@@ -287,17 +287,13 @@ export function TodoList({
                         }}
                         aria-label={
                           hasAssignedTasks
-                            ? language === 'es'
-                              ? 'Tiene tareas asignadas'
-                              : 'Has assigned tasks'
-                            : `Delete ${cat.name}`
+                            ? t(language, 'hasAssignedTasks')
+                            : `${t(language, 'deleteTag')} ${cat.name}`
                         }
                         title={
                           hasAssignedTasks
-                            ? language === 'es'
-                              ? 'No puedes eliminar una etiqueta con tareas asignadas'
-                              : 'Cannot delete a tag with assigned tasks'
-                            : t(language, 'deleteTask')
+                            ? t(language, 'cannotDeleteTagWithTasks')
+                            : t(language, 'deleteTag')
                         }
                       >
                         <Trash2 size={14} />
@@ -346,10 +342,10 @@ export function TodoList({
                 <div className="task-form-row">
                   <CustomSelect
                     value={categories.some((c) => c.id === categoryId) ? categoryId : ''}
-                    placeholder={language === 'es' ? 'Sin etiqueta' : 'No tag'}
-                    ariaLabel={language === 'es' ? 'Etiqueta' : 'Tag'}
+                    placeholder={t(language, 'noTag')}
+                    ariaLabel={t(language, 'tagLabel')}
                     options={[
-                      { value: '', label: language === 'es' ? 'Sin etiqueta' : 'No tag' },
+                      { value: '', label: t(language, 'noTag') },
                       ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
                     ]}
                     onChange={setCategoryId}
@@ -395,10 +391,10 @@ export function TodoList({
                     <div className="task-form-row">
                       <CustomSelect
                         value={categories.some((c) => c.id === editCat) ? editCat : ''}
-                        placeholder={language === 'es' ? 'Sin etiqueta' : 'No tag'}
-                        ariaLabel={language === 'es' ? 'Etiqueta' : 'Tag'}
+                        placeholder={t(language, 'noTag')}
+                        ariaLabel={t(language, 'tagLabel')}
                         options={[
-                          { value: '', label: language === 'es' ? 'Sin etiqueta' : 'No tag' },
+                          { value: '', label: t(language, 'noTag') },
                           ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
                         ]}
                         onChange={setEditCat}
@@ -444,14 +440,8 @@ export function TodoList({
                     className={`task-check round ${task.completed ? 'checked' : ''}`}
                     disabled={isTaskLocked && isActive}
                     onClick={() => onToggleTask(task.id)}
-                    title={
-                      isTaskLocked && isActive
-                        ? language === 'es'
-                          ? 'No puedes completar la tarea activa mientras el temporizador está en curso'
-                          : 'Cannot complete the active task while the timer is in progress'
-                        : undefined
-                    }
-                    aria-label={task.completed ? 'Mark incomplete' : 'Mark complete'}
+                    title={isTaskLocked && isActive ? t(language, 'cannotCompleteActiveLocked') : undefined}
+                    aria-label={t(language, task.completed ? 'markIncomplete' : 'markComplete')}
                   >
                     {task.completed && <Check size={12} strokeWidth={3} />}
                   </button>
@@ -461,13 +451,7 @@ export function TodoList({
                     className="task-body"
                     disabled={isTaskLocked && !isActive}
                     onClick={() => onSelectActive(isActive ? null : task.id)}
-                    title={
-                      isTaskLocked
-                        ? language === 'es'
-                          ? 'Tarea bloqueada mientras el temporizador está en curso'
-                          : 'Task locked while timer is in progress'
-                        : t(language, 'selectActive')
-                    }
+                    title={isTaskLocked ? t(language, 'taskLockedTooltip') : t(language, 'selectActive')}
                   >
                     <span className="task-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       {isActive && isTaskLocked && <Lock size={12} style={{ opacity: 0.65, flexShrink: 0 }} />}
@@ -499,13 +483,7 @@ export function TodoList({
                       className="task-icon-btn"
                       disabled={isTaskLocked && isActive}
                       onClick={() => onDeleteTask(task.id)}
-                      title={
-                        isTaskLocked && isActive
-                          ? language === 'es'
-                            ? 'No puedes eliminar la tarea activa en curso'
-                            : 'Cannot delete the active task in progress'
-                          : t(language, 'deleteTask')
-                      }
+                      title={isTaskLocked && isActive ? t(language, 'cannotDeleteActiveLocked') : t(language, 'deleteTask')}
                       aria-label={t(language, 'deleteTask')}
                     >
                       <Trash2 size={13} />
@@ -528,13 +506,7 @@ export function TodoList({
                   }
                 }}
                 disabled={doneCount === 0 || isTaskLocked}
-                title={
-                  isTaskLocked
-                    ? language === 'es'
-                      ? 'Termina o reinicia el bloque antes de iniciar un nuevo día'
-                      : 'Finish or reset the current block before starting a new day'
-                    : undefined
-                }
+                title={isTaskLocked ? t(language, 'newDayBlocked') : undefined}
               >
                 <RotateCw size={14} />
                 <span>{t(language, 'newDay')}</span>

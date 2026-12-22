@@ -94,8 +94,8 @@ export function StatsDashboard({
   );
   const milestone = useMemo(() => calculateMilestoneProjection(sessions), [sessions]);
   const catDist = useMemo(
-    () => calculateCategoryDistribution(monthSessions, categories),
-    [monthSessions, categories]
+    () => calculateCategoryDistribution(monthSessions, categories, language),
+    [monthSessions, categories, language]
   );
 
   // Leading empty cells for Monday-first calendar grid

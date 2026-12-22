@@ -96,6 +96,8 @@ export default function App() {
     exportBackupData,
     importBackup,
     clearAll,
+    updateSessionMinutes,
+    deleteSession,
     toggleTheme,
     toggleLanguage,
   } = useDataActions({
@@ -369,6 +371,9 @@ export default function App() {
             categories={state.categories}
             dailyGoalMinutes={state.settings.dailyGoalMinutes}
             language={lang}
+            today={todayStr}
+            onUpdateSessionMinutes={updateSessionMinutes}
+            onDeleteSession={deleteSession}
           />
         )}
       </main>

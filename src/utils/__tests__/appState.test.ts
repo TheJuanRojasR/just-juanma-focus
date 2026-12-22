@@ -3,9 +3,11 @@ import type { AppState, Task } from '../../types';
 import { createInitialState } from '../storage';
 import {
   countCompletedBlocksOnDate,
+  deleteSession,
   normalizeDayState,
   recordBreakCompletion,
   recordFocusSession,
+  updateSessionMinutes,
 } from '../appState';
 
 const TODAY = '2026-12-22';
@@ -346,5 +348,64 @@ describe('recordBreakCompletion', () => {
     expect(updated.lastActiveDate).toBe(TODAY);
     expect(updated.completedFocusBlocksToday).toBe(0);
     expect(updated.breakCountsToday).toEqual({ date: TODAY, shortBreak: 1, longBreak: 0 });
+  });
+});
+
+describe('editable session history', () => {
+  it('updates actual minutes with safe bounds', () => {
+    const end = localDate(22, 10, 25);
+    const recorded = recordFocusSession(
+      makeState(),
+      focusInput(end, { status: 'cancelled', actualMinutes: 25 }),
+      end
+    );
+    const sessionId = recorded.sessions[0].id;
+    const updated = updateSessionMinutes(recorded, sessionId, 40);
+    expect(updated.sessions[0].actualMinutes).toBe(40);
+
+    expect(updateSessionMinutes(updated, sessionId, 0).sessions[0].actualMinutes).toBe(1);
+    expect(updateSessionMinutes(updated, sessionId, 5000).sessions[0].actualMinutes).toBe(1440);
+    expect(updateSessionMinutes(updated, 'missing', 10)).toBe(updated);
+    expect(updateSessionMinutes(updated, sessionId, Number.NaN)).toBe(updated);
+  });
+
+  it('deletes partial sessions without touching task progress', () => {
+    const task = makeTask();
+    const end = localDate(22, 10, 25);
+    const recorded = recordFocusSession(
+      makeState({ tasks: [task], activeTaskId: task.id }),
+      focusInput(end, { status: 'cancelled', actualMinutes: 25 }),
+      end
+    );
+    const updated = deleteSession(recorded, recorded.sessions[0].id, TODAY);
+    expect(updated.sessions).toHaveLength(0);
+    expect(updated.tasks[0]).toEqual(task);
+    expect(updated.activeTaskId).toBe(task.id);
+  });
+
+  it('deleting a completed session lowers task progress and reopens the task when needed', () => {
+    const task = makeTask({ estimatedPomodoros: 1, completedPomodoros: 0 });
+    const end = localDate(22, 10, 50);
+    const completed = recordFocusSession(
+      makeState({ tasks: [task], activeTaskId: task.id }),
+      focusInput(end),
+      end
+    );
+    expect(completed.tasks[0].completedPomodoros).toBe(1);
+    expect(completed.tasks[0].completed).toBe(true);
+
+    const updated = deleteSession(completed, completed.sessions[0].id, TODAY);
+    expect(updated.sessions).toHaveLength(0);
+    expect(updated.completedFocusBlocksToday).toBe(0);
+    expect(updated.tasks[0]).toMatchObject({
+      completedPomodoros: 0,
+      completed: false,
+      completedAt: null,
+    });
+  });
+
+  it('returns the same state when deleting an unknown session', () => {
+    const state = makeState();
+    expect(deleteSession(state, 'missing', TODAY)).toBe(state);
   });
 });

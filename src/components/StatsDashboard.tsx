@@ -1,5 +1,16 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Flame, Target, TrendingUp } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Pencil,
+  Target,
+  Trash2,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import type { Category, Language, SessionRecord } from '../types';
 import { t, translations } from '../i18n/translations';
 import {
@@ -20,6 +31,9 @@ interface StatsDashboardProps {
   categories: Category[];
   dailyGoalMinutes: number;
   language: Language;
+  today: string;
+  onUpdateSessionMinutes: (sessionId: string, minutes: number) => void;
+  onDeleteSession: (sessionId: string) => void;
 }
 
 export const StatsDashboard = memo(function StatsDashboard({
@@ -27,11 +41,16 @@ export const StatsDashboard = memo(function StatsDashboard({
   categories,
   dailyGoalMinutes,
   language,
+  today,
+  onUpdateSessionMinutes,
+  onDeleteSession,
 }: StatsDashboardProps) {
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [sessionMinutesDraft, setSessionMinutesDraft] = useState('');
   const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const [chartWidth, setChartWidth] = useState(680);
 
@@ -114,6 +133,34 @@ export const StatsDashboard = memo(function StatsDashboard({
     () => calculateCategoryDistribution(monthSessions, categories, language),
     [monthSessions, categories, language]
   );
+  const categoryNameMap = useMemo(
+    () => new Map(categories.map((category) => [category.id, category.name])),
+    [categories]
+  );
+  const todaySessions = useMemo(
+    () =>
+      sessions
+        .filter((session) => session.date === today)
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    [sessions, today]
+  );
+
+  function formatSessionTime(iso: string) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '--:--';
+    return date.toLocaleTimeString(language === 'es' ? 'es-CO' : 'en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function saveSessionEdit(sessionId: string) {
+    const parsed = parseInt(sessionMinutesDraft, 10);
+    if (Number.isFinite(parsed)) {
+      onUpdateSessionMinutes(sessionId, parsed);
+    }
+    setEditingSessionId(null);
+  }
 
   // Leading empty cells for Monday-first calendar grid
   const firstDayOfWeek = (new Date(selectedYear, selectedMonth, 1).getDay() + 6) % 7;
@@ -555,6 +602,119 @@ export const StatsDashboard = memo(function StatsDashboard({
               })
             : ''}
         </div>
+      </section>
+
+      <section className="card session-history-card">
+        <div className="card-header">
+          <h2 className="card-title">{t(language, 'sessionHistoryTitle')}</h2>
+          <span className="card-meta mono">{todaySessions.length}</span>
+        </div>
+        {todaySessions.length === 0 ? (
+          <div className="empty-state stats-empty-state">{t(language, 'sessionHistoryEmpty')}</div>
+        ) : (
+          <div className="session-list">
+            {todaySessions.map((session) => {
+              const isEditing = editingSessionId === session.id;
+              const categoryName = session.categoryId
+                ? (categoryNameMap.get(session.categoryId) ?? t(language, 'noTag'))
+                : null;
+              const metaParts = [
+                `${formatSessionTime(session.startedAt)} – ${formatSessionTime(session.endedAt)}`,
+                `${session.actualMinutes} min`,
+                ...(categoryName ? [categoryName] : []),
+              ];
+              return (
+                <div key={session.id} className="session-row">
+                  <div className="session-main">
+                    <div className="session-title-line">
+                      <span className="session-title">
+                        {session.taskTitle ?? t(language, 'sessionNoTask')}
+                      </span>
+                      <span
+                        className={`session-status ${
+                          session.status === 'completed' ? 'completed' : 'partial'
+                        }`}
+                      >
+                        {t(
+                          language,
+                          session.status === 'completed'
+                            ? 'sessionCompletedBadge'
+                            : 'sessionPartialBadge'
+                        )}
+                      </span>
+                    </div>
+                    <span className="session-meta mono">{metaParts.join(' · ')}</span>
+                  </div>
+                  {isEditing ? (
+                    <div className="session-edit-row">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        className="input session-minutes-input mono"
+                        value={sessionMinutesDraft}
+                        aria-label={t(language, 'sessionMinutesLabel')}
+                        autoFocus
+                        onChange={(e) =>
+                          setSessionMinutesDraft(e.target.value.replace(/[^\d]/g, ''))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') saveSessionEdit(session.id);
+                          if (e.key === 'Escape') setEditingSessionId(null);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="task-icon-btn"
+                        onClick={() => saveSessionEdit(session.id)}
+                        title={t(language, 'saveEdit')}
+                        aria-label={t(language, 'saveEdit')}
+                      >
+                        <Check size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="task-icon-btn"
+                        onClick={() => setEditingSessionId(null)}
+                        title={t(language, 'cancelEdit')}
+                        aria-label={t(language, 'cancelEdit')}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="session-actions">
+                      <button
+                        type="button"
+                        className="task-icon-btn"
+                        onClick={() => {
+                          setEditingSessionId(session.id);
+                          setSessionMinutesDraft(String(session.actualMinutes));
+                        }}
+                        title={t(language, 'editSessionMinutes')}
+                        aria-label={t(language, 'editSessionMinutes')}
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="task-icon-btn"
+                        onClick={() => {
+                          if (window.confirm(t(language, 'deleteSessionConfirm'))) {
+                            onDeleteSession(session.id);
+                          }
+                        }}
+                        title={t(language, 'deleteSession')}
+                        aria-label={t(language, 'deleteSession')}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

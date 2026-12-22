@@ -149,6 +149,18 @@ export const translations = {
     importConfirm: 'Confirmar importación',
     importCancel: 'Cancelar',
 
+    sessionHistoryTitle: 'Sesiones de hoy',
+    sessionHistoryEmpty: 'Aún no hay sesiones registradas hoy.',
+    sessionCompletedBadge: 'Completa',
+    sessionPartialBadge: 'Parcial',
+    sessionNoTask: 'Sin tarea',
+    editSessionMinutes: 'Editar minutos',
+    deleteSession: 'Eliminar sesión',
+    deleteSessionConfirm:
+      '¿Eliminar esta sesión del historial? Si era un bloque completo, también se ajustará el progreso de la tarea.',
+    sessionMinutesLabel: 'Minutos',
+    sessionUpdatedNote: 'Sesión actualizada.',
+    sessionDeletedNote: 'Sesión eliminada.',
     clearAllData: 'Borrar todos los datos',
     clearAllConfirm:
       'Esto eliminará todas tus tareas y sesiones guardadas en este navegador. ¿Continuar?',
@@ -375,6 +387,18 @@ export const translations = {
     importConfirm: 'Confirm import',
     importCancel: 'Cancel',
 
+    sessionHistoryTitle: "Today's sessions",
+    sessionHistoryEmpty: 'No sessions recorded today yet.',
+    sessionCompletedBadge: 'Completed',
+    sessionPartialBadge: 'Partial',
+    sessionNoTask: 'No task',
+    editSessionMinutes: 'Edit minutes',
+    deleteSession: 'Delete session',
+    deleteSessionConfirm:
+      'Delete this session from history? If it was a completed block, task progress will also be adjusted.',
+    sessionMinutesLabel: 'Minutes',
+    sessionUpdatedNote: 'Session updated.',
+    sessionDeletedNote: 'Session deleted.',
     clearAllData: 'Clear all data',
     clearAllConfirm: 'This will remove all tasks and sessions stored in this browser. Continue?',
     dataCleared: 'All data cleared.',

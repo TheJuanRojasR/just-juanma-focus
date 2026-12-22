@@ -124,3 +124,52 @@ export function recordBreakCompletion(
     },
   };
 }
+
+export function updateSessionMinutes(
+  state: AppState,
+  sessionId: string,
+  minutes: number
+): AppState {
+  if (!Number.isFinite(minutes)) return state;
+  if (!state.sessions.some((session) => session.id === sessionId)) return state;
+  const safeMinutes = Math.max(1, Math.min(24 * 60, Math.round(minutes)));
+  return {
+    ...state,
+    sessions: state.sessions.map((session) =>
+      session.id === sessionId ? { ...session, actualMinutes: safeMinutes } : session
+    ),
+  };
+}
+
+export function deleteSession(
+  state: AppState,
+  sessionId: string,
+  today: string = getTodayStr()
+): AppState {
+  const target = state.sessions.find((session) => session.id === sessionId);
+  if (!target) return state;
+
+  const sessions = state.sessions.filter((session) => session.id !== sessionId);
+  let tasks = state.tasks;
+
+  if (target.status === 'completed' && target.taskId) {
+    const task = state.tasks.find((item) => item.id === target.taskId);
+    if (task) {
+      const completedPomodoros = Math.max(0, task.completedPomodoros - 1);
+      const estimate = Math.max(1, Math.round(task.estimatedPomodoros));
+      const shouldReopen = task.completed && completedPomodoros < estimate;
+      tasks = state.tasks.map((item) =>
+        item.id === task.id
+          ? {
+              ...item,
+              completedPomodoros,
+              completed: shouldReopen ? false : item.completed,
+              completedAt: shouldReopen ? null : item.completedAt,
+            }
+          : item
+      );
+    }
+  }
+
+  return normalizeDayState({ ...state, sessions, tasks }, today);
+}

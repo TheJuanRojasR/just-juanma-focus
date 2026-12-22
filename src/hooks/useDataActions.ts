@@ -3,6 +3,10 @@ import type { AppSettings, AppState, ToastOptions } from '../types';
 import { t } from '../i18n/translations';
 import { createInitialState, exportBackup, validateAndParseBackup } from '../utils/storage';
 import { makeId } from '../utils/id';
+import {
+  deleteSession as deleteSessionFromState,
+  updateSessionMinutes as updateSessionMinutesInState,
+} from '../utils/appState';
 
 interface UseDataActionsOptions {
   stateRef: { current: AppState };
@@ -76,6 +80,28 @@ export function useDataActions({
     [commitState, resetTimerToIdle]
   );
 
+  const updateSessionMinutes = useCallback(
+    (sessionId: string, minutes: number) => {
+      const previous = stateRef.current;
+      const updated = updateSessionMinutesInState(previous, sessionId, minutes);
+      if (updated === previous) return;
+      commitState(updated);
+      showToast(t(previous.settings.language, 'sessionUpdatedNote'));
+    },
+    [stateRef, commitState, showToast]
+  );
+
+  const deleteSession = useCallback(
+    (sessionId: string) => {
+      const previous = stateRef.current;
+      const updated = deleteSessionFromState(previous, sessionId);
+      if (updated === previous) return;
+      commitState(updated);
+      showToast(t(previous.settings.language, 'sessionDeletedNote'));
+    },
+    [stateRef, commitState, showToast]
+  );
+
   const clearAll = useCallback(() => {
     const previous = stateRef.current;
     const fresh = createInitialState();
@@ -116,6 +142,8 @@ export function useDataActions({
     deleteCategory,
     exportBackupData,
     importBackup,
+    updateSessionMinutes,
+    deleteSession,
     clearAll,
     toggleTheme,
     toggleLanguage,

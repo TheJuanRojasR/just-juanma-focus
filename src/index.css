@@ -2999,3 +2999,99 @@ button.heat-cell {
   font-size: 0.72rem;
   color: var(--text-muted) !important;
 }
+
+/* Editable daily session history */
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.session-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.session-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.session-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-status {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.session-status.partial {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+.session-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-actions,
+.session-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.session-minutes-input {
+  width: 64px;
+  height: 32px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 480px) {
+  .session-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .session-actions,
+  .session-edit-row {
+    margin-left: auto;
+  }
+}

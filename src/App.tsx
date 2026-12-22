@@ -58,6 +58,7 @@ export default function App() {
     toggleRun,
     reset,
     changeMode,
+    closeActiveFocus,
     resetToIdle,
     applySettings,
   } = usePomodoroTimer({
@@ -74,7 +75,7 @@ export default function App() {
   }, [isTaskLocked]);
 
   const { addTask, toggleTask, updateTask, selectActive, deleteTask, newDay, copySummary } =
-    useTaskActions({ stateRef, commitState, isTaskLockedRef, showToast });
+    useTaskActions({ stateRef, commitState, isTaskLockedRef, closeActiveFocus, showToast });
 
   const {
     saveSettings,
@@ -252,9 +253,12 @@ export default function App() {
     () => state.sessions.filter((s) => s.date === todayStr && s.status === 'completed'),
     [state.sessions, todayStr]
   );
-  const todayMinutes = useMemo(
-    () => todaySessions.reduce((acc, s) => acc + s.actualMinutes, 0),
-    [todaySessions]
+  const todayFocusMinutes = useMemo(
+    () =>
+      state.sessions
+        .filter((s) => s.date === todayStr && s.actualMinutes > 0)
+        .reduce((acc, s) => acc + s.actualMinutes, 0),
+    [state.sessions, todayStr]
   );
   const blockNumber = (todaySessions.length % Math.max(1, state.settings.longBreakInterval)) + 1;
   const breakCounts =
@@ -284,7 +288,7 @@ export default function App() {
         language={lang}
         tasks={state.tasks}
         activeTaskId={state.activeTaskId}
-        todayMinutes={todayMinutes}
+        todayMinutes={todayFocusMinutes}
         todayBlocks={todaySessions.length}
         quote={currentQuote}
         onToggleRun={toggleRun}
@@ -318,7 +322,7 @@ export default function App() {
             settings={state.settings}
             language={lang}
             activeTask={activeTask}
-            todayMinutes={todayMinutes}
+            todayMinutes={todayFocusMinutes}
             finishAt={finishAt}
             quote={currentQuote}
             modeCounts={{

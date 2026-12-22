@@ -70,7 +70,7 @@ describe('date helpers', () => {
 });
 
 describe('aggregateByDay', () => {
-  it('sums completed minutes and counts cancelled sessions separately', () => {
+  it('sums all focused minutes and counts completed/cancelled sessions separately', () => {
     const sessions = [
       makeSession({ id: 'a', date: '2026-11-01', actualMinutes: 50, status: 'completed' }),
       makeSession({ id: 'b', date: '2026-11-01', actualMinutes: 25, status: 'completed' }),
@@ -82,13 +82,13 @@ describe('aggregateByDay', () => {
     expect(days[0]).toMatchObject({
       day: 1,
       date: '2026-11-01',
-      minutes: 75,
+      minutes: 85,
       completedCount: 2,
       cancelledCount: 1,
     });
     expect(days[1]).toMatchObject({
       day: 2,
-      minutes: 0,
+      minutes: 40,
       completedCount: 0,
       cancelledCount: 1,
     });
@@ -96,7 +96,7 @@ describe('aggregateByDay', () => {
 });
 
 describe('calculateStreaks', () => {
-  it('computes current and best streaks from completed active days', () => {
+  it('computes current and best streaks from days with any focused time', () => {
     const sessions = [
       makeSession({ id: 'today', date: dateOffset(0) }),
       makeSession({ id: 'yesterday', date: dateOffset(1) }),
@@ -108,7 +108,7 @@ describe('calculateStreaks', () => {
       makeSession({ id: 'zero-minutes', date: dateOffset(3), actualMinutes: 0 }),
       makeSession({ id: 'cancelled', date: dateOffset(4), status: 'cancelled' }),
     ];
-    expect(calculateStreaks(sessions)).toEqual({ currentStreak: 3, bestStreak: 4 });
+    expect(calculateStreaks(sessions)).toEqual({ currentStreak: 3, bestStreak: 5 });
   });
 
   it('returns zeros with no completed sessions', () => {
@@ -130,15 +130,20 @@ describe('calculateCompletionRate', () => {
 });
 
 describe('calculateProductiveSlot', () => {
-  it('picks the slot with the most completed minutes', () => {
+  it('picks the slot with the most focused minutes, including partial sessions', () => {
     const sessions = [
       makeSession({ id: 'a', hourOfDay: 8, actualMinutes: 50 }),
       makeSession({ id: 'b', hourOfDay: 14, actualMinutes: 120 }),
       makeSession({ id: 'c', hourOfDay: 21, actualMinutes: 60 }),
-      makeSession({ id: 'd', hourOfDay: 10, actualMinutes: 999, status: 'cancelled' }),
+      makeSession({ id: 'd', hourOfDay: 10, actualMinutes: 30, status: 'cancelled' }),
     ];
     expect(calculateProductiveSlot(sessions)).toBe('afternoon');
-    expect(calculateProductiveSlot([makeSession({ status: 'cancelled' })])).toBeNull();
+    expect(
+      calculateProductiveSlot([
+        makeSession({ id: 'e', hourOfDay: 14, actualMinutes: 15, status: 'cancelled' }),
+      ])
+    ).toBe('afternoon');
+    expect(calculateProductiveSlot([makeSession({ actualMinutes: 0 })])).toBeNull();
   });
 });
 
@@ -151,8 +156,8 @@ describe('calculateConsistency', () => {
       makeSession({ id: 'd', date: '2026-11-03', status: 'cancelled' }),
     ];
     expect(calculateConsistency(sessions, 2026, 10)).toEqual({
-      percentage: 7,
-      activeDays: 2,
+      percentage: 10,
+      activeDays: 3,
       elapsedDays: 30,
     });
   });
@@ -197,7 +202,7 @@ describe('calculateMilestoneProjection', () => {
 describe('calculateCategoryDistribution', () => {
   const categories: Category[] = [{ id: 'qa', name: 'QA', isDefault: false }];
 
-  it('aggregates completed minutes per category and localizes unknown categories', () => {
+  it('aggregates all focused minutes per category and localizes unknown categories', () => {
     const sessions = [
       makeSession({ id: 'a', categoryId: 'qa', actualMinutes: 60 }),
       makeSession({ id: 'b', categoryId: 'qa', actualMinutes: 30 }),
@@ -206,8 +211,8 @@ describe('calculateCategoryDistribution', () => {
     ];
     const es = calculateCategoryDistribution(sessions, categories, 'es');
     expect(es).toEqual([
-      { categoryId: 'qa', name: 'QA', minutes: 90, hours: 1.5, percentage: 75 },
-      { categoryId: 'deleted', name: 'Sin etiqueta', minutes: 30, hours: 0.5, percentage: 25 },
+      { categoryId: 'qa', name: 'QA', minutes: 190, hours: 3.2, percentage: 86 },
+      { categoryId: 'deleted', name: 'Sin etiqueta', minutes: 30, hours: 0.5, percentage: 14 },
     ]);
     const en = calculateCategoryDistribution(sessions, categories, 'en');
     expect(en[1].name).toBe('No tag');
@@ -221,11 +226,14 @@ describe('calculateCategoryDistribution', () => {
 describe('getRecentDailyAverage', () => {
   const now = new Date(2026, 11, 22, 12, 0, 0);
 
-  it('returns zero without completed minutes', () => {
+  it('returns zero without focused minutes and includes partial sessions', () => {
     expect(getRecentDailyAverage([], 14, now)).toBe(0);
     expect(
-      getRecentDailyAverage([makeSession({ date: '2026-12-22', status: 'cancelled' })], 14, now)
+      getRecentDailyAverage([makeSession({ date: '2026-12-22', actualMinutes: 0 })], 14, now)
     ).toBe(0);
+    expect(
+      getRecentDailyAverage([makeSession({ date: '2026-12-22', status: 'cancelled' })], 14, now)
+    ).toBe(50);
   });
 
   it('uses the days since first activity for new users', () => {

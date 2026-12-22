@@ -72,15 +72,15 @@ export const StatsDashboard = memo(function StatsDashboard({
     [sessions, selectedYear, selectedMonth]
   );
 
-  const monthCompleted = useMemo(
-    () => monthSessions.filter((s) => s.status === 'completed'),
+  const monthFocusSessions = useMemo(
+    () => monthSessions.filter((s) => s.actualMinutes > 0),
     [monthSessions]
   );
 
   const monthHours = useMemo(() => {
-    const mins = monthCompleted.reduce((acc, s) => acc + s.actualMinutes, 0);
+    const mins = monthFocusSessions.reduce((acc, s) => acc + s.actualMinutes, 0);
     return Number((mins / 60).toFixed(1));
-  }, [monthCompleted]);
+  }, [monthFocusSessions]);
 
   const streaks = useMemo(() => calculateStreaks(sessions), [sessions]);
   const completion = useMemo(() => calculateCompletionRate(monthSessions), [monthSessions]);
@@ -200,7 +200,7 @@ export const StatsDashboard = memo(function StatsDashboard({
           </span>
           <span className="kpi-value mono">{monthHours}h</span>
           <span className="kpi-detail">
-            {t(language, 'monthSessions', { count: monthCompleted.length })}
+            {t(language, 'monthSessions', { count: monthFocusSessions.length })}
           </span>
         </div>
 

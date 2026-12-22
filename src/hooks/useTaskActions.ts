@@ -9,6 +9,7 @@ interface UseTaskActionsOptions {
   stateRef: { current: AppState };
   commitState: (next: AppState) => void;
   isTaskLockedRef: { current: boolean };
+  closeActiveFocus: () => number;
   showToast: (message: string) => void;
 }
 
@@ -16,6 +17,7 @@ export function useTaskActions({
   stateRef,
   commitState,
   isTaskLockedRef,
+  closeActiveFocus,
   showToast,
 }: UseTaskActionsOptions) {
   const addTask = useCallback(
@@ -45,25 +47,32 @@ export function useTaskActions({
   const toggleTask = useCallback(
     (id: string) => {
       const prev = stateRef.current;
-      const language = prev.settings.language;
-      if (isTaskLockedRef.current && id === prev.activeTaskId) {
-        showToast(t(language, 'cannotCompleteActiveLocked'));
-        return;
+      const target = prev.tasks.find((task) => task.id === id);
+      if (!target) return;
+
+      if (!target.completed && id === prev.activeTaskId && isTaskLockedRef.current) {
+        closeActiveFocus();
       }
+
+      const current = stateRef.current;
+      const targetNow = current.tasks.find((task) => task.id === id);
+      if (!targetNow) return;
+      const nextCompleted = !targetNow.completed;
       commitState({
-        ...prev,
-        tasks: prev.tasks.map((task) =>
+        ...current,
+        tasks: current.tasks.map((task) =>
           task.id === id
             ? {
                 ...task,
-                completed: !task.completed,
-                completedAt: !task.completed ? new Date().toISOString() : null,
+                completed: nextCompleted,
+                completedAt: nextCompleted ? new Date().toISOString() : null,
               }
             : task
         ),
+        activeTaskId: nextCompleted && current.activeTaskId === id ? null : current.activeTaskId,
       });
     },
-    [stateRef, commitState, isTaskLockedRef, showToast]
+    [stateRef, commitState, isTaskLockedRef, closeActiveFocus]
   );
 
   const updateTask = useCallback(
@@ -82,13 +91,20 @@ export function useTaskActions({
   const selectActive = useCallback(
     (id: string | null) => {
       const prev = stateRef.current;
-      if (isTaskLockedRef.current && id !== prev.activeTaskId) {
-        showToast(t(prev.settings.language, 'cannotSwitchActiveLocked'));
-        return;
+      if (id !== null) {
+        const target = prev.tasks.find((task) => task.id === id);
+        if (target?.completed) {
+          showToast(t(prev.settings.language, 'cannotActivateCompleted'));
+          return;
+        }
       }
-      commitState({ ...prev, activeTaskId: id });
+      if (isTaskLockedRef.current && id !== prev.activeTaskId) {
+        closeActiveFocus();
+      }
+      const current = stateRef.current;
+      commitState({ ...current, activeTaskId: id });
     },
-    [stateRef, commitState, isTaskLockedRef, showToast]
+    [stateRef, commitState, isTaskLockedRef, closeActiveFocus, showToast]
   );
 
   const deleteTask = useCallback(

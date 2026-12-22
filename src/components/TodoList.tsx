@@ -2,7 +2,6 @@ import { memo, useState, type FormEvent } from 'react';
 import {
   Check,
   ClipboardCopy,
-  Lock,
   Pencil,
   Plus,
   RotateCw,
@@ -436,11 +435,10 @@ export const TodoList = memo(function TodoList({
                       <button
                         type="button"
                         className={`task-check round ${task.completed ? 'checked' : ''}`}
-                        disabled={isTaskLocked && isActive}
                         onClick={() => onToggleTask(task.id)}
                         title={
                           isTaskLocked && isActive
-                            ? t(language, 'cannotCompleteActiveLocked')
+                            ? t(language, 'completeActiveNowHint')
                             : undefined
                         }
                         aria-label={t(language, task.completed ? 'markIncomplete' : 'markComplete')}
@@ -451,18 +449,14 @@ export const TodoList = memo(function TodoList({
                       <button
                         type="button"
                         className="task-body"
-                        disabled={isTaskLocked && !isActive}
                         onClick={() => onSelectActive(isActive ? null : task.id)}
                         title={
-                          isTaskLocked
-                            ? t(language, 'taskLockedTooltip')
+                          task.completed
+                            ? t(language, 'cannotActivateCompleted')
                             : t(language, 'selectActive')
                         }
                       >
                         <span className="task-title task-title-row">
-                          {isActive && isTaskLocked && (
-                            <Lock size={12} className="task-lock-icon" />
-                          )}
                           <span>{task.title}</span>
                         </span>
                         {catMap.has(task.categoryId) && (

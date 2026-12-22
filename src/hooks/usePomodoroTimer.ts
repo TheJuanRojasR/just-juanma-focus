@@ -125,6 +125,7 @@ export function usePomodoroTimer({
         const startedAt = snapshot.sessionStartedAt
           ? new Date(snapshot.sessionStartedAt)
           : new Date(endedAt.getTime() - snapshot.phaseDurationSeconds * 1000);
+        const activeBefore = current.tasks.find((task) => task.id === current.activeTaskId) ?? null;
         const updated = recordFocusSession(
           current,
           {
@@ -138,7 +139,17 @@ export function usePomodoroTimer({
           new Date()
         );
         commitState(updated);
-        showToast(t(settings.language, 'sessionCompletedNote'));
+        const activeAfter = activeBefore
+          ? (updated.tasks.find((task) => task.id === activeBefore.id) ?? null)
+          : null;
+        const justAutoCompleted = Boolean(
+          activeBefore && !activeBefore.completed && activeAfter?.completed
+        );
+        showToast(
+          justAutoCompleted && activeBefore
+            ? t(settings.language, 'taskAutoCompletedNote', { title: activeBefore.title })
+            : t(settings.language, 'sessionCompletedNote')
+        );
 
         const interval = Math.max(1, updated.settings.longBreakInterval);
         const shouldLongBreak =
@@ -257,6 +268,56 @@ export function usePomodoroTimer({
     [logCancelledIfElapsed, showToast, stateRef]
   );
 
+  // Closes the current focus block early (saving partial minutes when >= 1 min),
+  // resets the timer to a fresh focus phase and returns the minutes recorded.
+  const closeActiveFocus = useCallback((): number => {
+    const currentTimer = timerRef.current;
+    if (currentTimer.mode !== 'focus') return 0;
+
+    const nowMs = Date.now();
+    const remaining = getRemainingSeconds(currentTimer, nowMs);
+    const elapsedSeconds = currentTimer.phaseDurationSeconds - remaining;
+    let recordedMinutes = 0;
+
+    if (elapsedSeconds >= 60) {
+      const endedAt = new Date(nowMs);
+      const startedAt = currentTimer.sessionStartedAt
+        ? new Date(currentTimer.sessionStartedAt)
+        : new Date(nowMs - elapsedSeconds * 1000);
+      const plannedMinutes = Math.max(1, Math.round(currentTimer.phaseDurationSeconds / 60));
+      const actualMinutes = Math.max(1, Math.floor(elapsedSeconds / 60));
+      const updated = recordFocusSession(
+        stateRef.current,
+        {
+          id: makeId('sess'),
+          startedAt,
+          endedAt,
+          plannedMinutes,
+          actualMinutes,
+          status: 'cancelled',
+        },
+        endedAt
+      );
+      commitState(updated);
+      recordedMinutes = actualMinutes;
+      showToast(t(updated.settings.language, 'partialSessionSaved', { minutes: actualMinutes }));
+    }
+
+    const duration = getModeDurationSeconds('focus', stateRef.current.settings);
+    const nextTimer: TimerState = {
+      mode: 'focus',
+      secondsLeft: duration,
+      phaseDurationSeconds: duration,
+      isRunning: false,
+      endsAt: null,
+      sessionStartedAt: null,
+    };
+    completedEndsAtRef.current = null;
+    timerRef.current = nextTimer;
+    setTimer(nextTimer);
+    return recordedMinutes;
+  }, [stateRef, commitState, showToast]);
+
   const resetToIdle = useCallback((settings: AppSettings) => {
     const next = createIdleTimer('focus', settings);
     completedEndsAtRef.current = null;
@@ -287,6 +348,7 @@ export function usePomodoroTimer({
     toggleRun,
     reset,
     changeMode,
+    closeActiveFocus,
     resetToIdle,
     applySettings,
   };

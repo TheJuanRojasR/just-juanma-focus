@@ -213,7 +213,7 @@ describe('recordFocusSession', () => {
     expect(state.completedFocusBlocksToday).toBe(3);
   });
 
-  it('does not increase completed pomodoros beyond the estimate', () => {
+  it('keeps counting past the estimate when the user unchecked a task at the goal', () => {
     const task = makeTask({
       estimatedPomodoros: 2,
       completedPomodoros: 2,
@@ -226,11 +226,11 @@ describe('recordFocusSession', () => {
       end
     );
     expect(state.tasks[0]).toMatchObject({
-      completedPomodoros: 2,
-      completed: true,
-      completedAt: end.toISOString(),
+      completedPomodoros: 3,
+      completed: false,
+      completedAt: null,
     });
-    expect(state.activeTaskId).toBeNull();
+    expect(state.activeTaskId).toBe(task.id);
   });
 
   it('leaves an already manually completed active task untouched', () => {

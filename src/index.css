@@ -2301,10 +2301,6 @@ button.heat-cell {
   gap: 6px;
 }
 
-.task-lock-icon {
-  opacity: 0.65;
-  flex-shrink: 0;
-}
 
 .error-fallback {
   min-height: 100vh;

@@ -125,8 +125,10 @@ export function aggregateByDay(
   for (const s of getMonthSessions(sessions, year, month)) {
     const entry = map.get(s.date);
     if (!entry) continue;
-    if (s.status === 'completed') {
+    if (s.actualMinutes > 0) {
       entry.minutes += s.actualMinutes;
+    }
+    if (s.status === 'completed') {
       entry.completedCount += 1;
     } else {
       entry.cancelledCount += 1;
@@ -138,9 +140,7 @@ export function aggregateByDay(
 
 export function calculateStreaks(sessions: SessionRecord[]): StreakResult {
   const activeDates = Array.from(
-    new Set(
-      sessions.filter((s) => s.status === 'completed' && s.actualMinutes > 0).map((s) => s.date)
-    )
+    new Set(sessions.filter((s) => s.actualMinutes > 0).map((s) => s.date))
   ).sort();
 
   if (activeDates.length === 0) {
@@ -201,8 +201,8 @@ export function calculateCompletionRate(sessions: SessionRecord[]): CompletionRa
 }
 
 export function calculateProductiveSlot(sessions: SessionRecord[]): ProductiveSlot | null {
-  const completed = sessions.filter((s) => s.status === 'completed');
-  if (completed.length === 0) return null;
+  const focused = sessions.filter((s) => s.actualMinutes > 0);
+  if (focused.length === 0) return null;
 
   const totals: Record<ProductiveSlot, number> = {
     morning: 0,
@@ -210,7 +210,7 @@ export function calculateProductiveSlot(sessions: SessionRecord[]): ProductiveSl
     night: 0,
   };
 
-  for (const s of completed) {
+  for (const s of focused) {
     if (s.hourOfDay >= 5 && s.hourOfDay <= 11) {
       totals.morning += s.actualMinutes;
     } else if (s.hourOfDay >= 12 && s.hourOfDay <= 18) {
@@ -241,7 +241,7 @@ export function getRecentDailyAverage(
   let totalMinutes = 0;
   let earliestKey: string | null = null;
   for (const s of sessions) {
-    if (s.status !== 'completed' || s.actualMinutes <= 0 || s.date > todayKey) continue;
+    if (s.actualMinutes <= 0 || s.date > todayKey) continue;
     if (!earliestKey || s.date < earliestKey) {
       earliestKey = s.date;
     }
@@ -279,7 +279,7 @@ export function calculateConsistency(
   const elapsedDays = isCurrentMonth ? now.getDate() : daysInMonth;
   const activeDates = new Set(
     getMonthSessions(sessions, year, month)
-      .filter((s) => s.status === 'completed' && s.actualMinutes > 0)
+      .filter((s) => s.actualMinutes > 0)
       .map((s) => s.date)
   );
 
@@ -297,9 +297,7 @@ export function calculateMonthlyGoalProbability(
 ): MonthlyGoalProbability {
   const daysInMonth = getDaysInMonth(year, month);
   const targetMinutes = dailyGoalMinutes * daysInMonth;
-  const monthSessions = getMonthSessions(sessions, year, month).filter(
-    (s) => s.status === 'completed'
-  );
+  const monthSessions = getMonthSessions(sessions, year, month);
   const currentMinutes = monthSessions.reduce((acc, s) => acc + s.actualMinutes, 0);
   const currentHours = Number((currentMinutes / 60).toFixed(1));
   const targetHours = Number((targetMinutes / 60).toFixed(1));
@@ -377,9 +375,7 @@ export function calculateMonthlyGoalProbability(
 }
 
 export function calculateMilestoneProjection(sessions: SessionRecord[]): MilestoneProjection {
-  const totalMinutes = sessions
-    .filter((s) => s.status === 'completed')
-    .reduce((acc, s) => acc + s.actualMinutes, 0);
+  const totalMinutes = sessions.reduce((acc, s) => acc + s.actualMinutes, 0);
   const totalHours = Number((totalMinutes / 60).toFixed(1));
   const stepHours = 50;
   const stepMinutes = stepHours * 60;
@@ -422,12 +418,12 @@ export function calculateCategoryDistribution(
   categories: Category[],
   language: Language = 'es'
 ): CategoryDistributionItem[] {
-  const completed = sessions.filter((s) => s.status === 'completed');
-  const totalMinutes = completed.reduce((acc, s) => acc + s.actualMinutes, 0);
+  const focused = sessions.filter((s) => s.actualMinutes > 0);
+  const totalMinutes = focused.reduce((acc, s) => acc + s.actualMinutes, 0);
   if (totalMinutes <= 0) return [];
 
   const totals = new Map<string, number>();
-  for (const s of completed) {
+  for (const s of focused) {
     const id = s.categoryId ?? 'other';
     totals.set(id, (totals.get(id) ?? 0) + s.actualMinutes);
   }
@@ -501,15 +497,16 @@ export function generateYouTubeSummary(
   categories: Category[],
   lang: Language
 ): string {
-  const todaySessions = sessions.filter((s) => s.date === dateStr && s.status === 'completed');
-  const totalMinutes = todaySessions.reduce((acc, s) => acc + s.actualMinutes, 0);
+  const daySessions = sessions.filter((s) => s.date === dateStr && s.actualMinutes > 0);
+  const completedToday = daySessions.filter((s) => s.status === 'completed').length;
+  const totalMinutes = daySessions.reduce((acc, s) => acc + s.actualMinutes, 0);
   const catMap = new Map(categories.map((c) => [c.id, c.name]));
 
   const lines: string[] = [
     t(lang, 'ytHeader', { date: dateStr }),
     t(lang, 'ytTime', {
       time: formatMinutesHuman(totalMinutes),
-      blocks: todaySessions.length,
+      blocks: completedToday,
     }),
     '',
     t(lang, 'ytTasksHeader'),

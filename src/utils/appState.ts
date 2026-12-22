@@ -74,21 +74,22 @@ export function recordFocusSession(
 
   if (input.status === 'completed' && activeTask && !activeTask.completed) {
     const estimate = Math.max(1, Math.round(activeTask.estimatedPomodoros));
-    const completedPomodoros = Math.min(estimate, activeTask.completedPomodoros + 1);
-    const reachedEstimate = completedPomodoros >= estimate;
+    const completedPomodoros = activeTask.completedPomodoros + 1;
+    const crossedEstimate =
+      activeTask.completedPomodoros < estimate && completedPomodoros >= estimate;
 
     tasks = base.tasks.map((task) =>
       task.id === activeTask.id
         ? {
             ...task,
             completedPomodoros,
-            completed: reachedEstimate,
-            completedAt: reachedEstimate ? input.endedAt.toISOString() : task.completedAt,
+            completed: crossedEstimate,
+            completedAt: crossedEstimate ? input.endedAt.toISOString() : task.completedAt,
           }
         : task
     );
 
-    if (reachedEstimate && base.activeTaskId === activeTask.id) {
+    if (crossedEstimate && base.activeTaskId === activeTask.id) {
       activeTaskId = null;
     }
   }

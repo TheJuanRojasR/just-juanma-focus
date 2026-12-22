@@ -62,14 +62,16 @@ export function RecordingView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isObsMode, onExit]);
   const elapsedPct =
-    totalSeconds > 0 ? Math.max(0, Math.min(100, ((totalSeconds - secondsLeft) / totalSeconds) * 100)) : 0;
+    totalSeconds > 0
+      ? Math.max(0, Math.min(100, ((totalSeconds - secondsLeft) / totalSeconds) * 100))
+      : 0;
 
   const modeLabel =
     mode === 'focus'
       ? t(language, 'modeFocus')
       : mode === 'shortBreak'
-      ? t(language, 'modeShortBreak')
-      : t(language, 'modeLongBreak');
+        ? t(language, 'modeShortBreak')
+        : t(language, 'modeLongBreak');
 
   return (
     <div className={`recording-overlay ${isObsMode ? 'obs-mode' : ''}`}>
@@ -116,10 +118,7 @@ export function RecordingView({
           <FlipClock minutes={mm} seconds={ss} compact={isObsMode} />
 
           <div className="rec-progress-track">
-            <div
-              className="rec-progress-fill"
-              style={{ width: `${elapsedPct}%` }}
-            />
+            <div className="rec-progress-fill" style={{ width: `${elapsedPct}%` }} />
           </div>
 
           <div className="rec-bottom-info">

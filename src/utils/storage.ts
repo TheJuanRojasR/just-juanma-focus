@@ -82,7 +82,8 @@ function sanitizeSettings(raw: unknown): AppSettings | null {
     longBreakInterval,
     autoStartBreaks: Boolean(raw.autoStartBreaks),
     autoStartFocus: Boolean(raw.autoStartFocus),
-    soundEnabled: typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
+    soundEnabled:
+      typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
     soundVolume,
     notificationsEnabled: Boolean(raw.notificationsEnabled),
     dailyGoalMinutes,
@@ -145,7 +146,11 @@ function parseBreakCounts(raw: unknown, today: string): BreakCountsToday {
     typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : today;
   const shortBreak = isValidNumber(raw.shortBreak, 0, 100000) ? Math.round(raw.shortBreak) : 0;
   const longBreak = isValidNumber(raw.longBreak, 0, 100000) ? Math.round(raw.longBreak) : 0;
-  return { date: typeof raw.date === 'string' && date === raw.date ? date : today, shortBreak, longBreak };
+  return {
+    date: typeof raw.date === 'string' && date === raw.date ? date : today,
+    shortBreak,
+    longBreak,
+  };
 }
 
 export function loadState(): AppState {
@@ -199,7 +204,11 @@ export function validateAndParseBackup(
     return { ok: false, error: 'invalid_schema' };
   }
 
-  if (typeof parsed.version !== 'number' || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.sessions)) {
+  if (
+    typeof parsed.version !== 'number' ||
+    !Array.isArray(parsed.tasks) ||
+    !Array.isArray(parsed.sessions)
+  ) {
     return { ok: false, error: 'invalid_schema' };
   }
 

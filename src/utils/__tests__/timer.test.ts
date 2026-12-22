@@ -109,7 +109,9 @@ describe('parsePersistedTimer', () => {
       },
     ];
     for (const payload of invalidPayloads) {
-      expect(parsePersistedTimer(payload, settings, NOW)).toEqual(createIdleTimer('focus', settings));
+      expect(parsePersistedTimer(payload, settings, NOW)).toEqual(
+        createIdleTimer('focus', settings)
+      );
     }
   });
 

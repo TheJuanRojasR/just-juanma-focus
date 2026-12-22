@@ -64,8 +64,8 @@ export function PomodoroTimer({
             tabMode === 'focus'
               ? t(language, 'modeFocus')
               : tabMode === 'shortBreak'
-              ? t(language, 'modeShortBreak')
-              : t(language, 'modeLongBreak');
+                ? t(language, 'modeShortBreak')
+                : t(language, 'modeLongBreak');
           return (
             <button
               key={tabMode}
@@ -125,7 +125,8 @@ export function PomodoroTimer({
           <span>
             {t(language, 'todayLabel')}:{' '}
             <strong className="mono">{formatMinutesHuman(todayMinutes)}</strong> /{' '}
-            <span className="mono">{formatMinutesHuman(settings.dailyGoalMinutes)}</span> ({goalProgress}%)
+            <span className="mono">{formatMinutesHuman(settings.dailyGoalMinutes)}</span> (
+            {goalProgress}%)
           </span>
           <span>
             {t(language, 'finishAt')}:{' '}

@@ -60,7 +60,12 @@ export default function App() {
     changeMode,
     resetToIdle,
     applySettings,
-  } = usePomodoroTimer({ stateRef, commitState, showToast });
+  } = usePomodoroTimer({
+    initialSettings: state.settings,
+    stateRef,
+    commitState,
+    showToast,
+  });
 
   const isTaskLocked = mode === 'focus' && (isRunning || secondsLeft < totalSeconds);
   const isTaskLockedRef = useRef(isTaskLocked);
@@ -94,16 +99,19 @@ export default function App() {
   const enteredFullscreenRef = useRef(false);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setQuoteIdx((prev) => {
-        if (QUOTES.length <= 1) return 0;
-        let next = prev;
-        while (next === prev) {
-          next = Math.floor(Math.random() * QUOTES.length);
-        }
-        return next;
-      });
-    }, 5 * 60 * 1000);
+    const id = window.setInterval(
+      () => {
+        setQuoteIdx((prev) => {
+          if (QUOTES.length <= 1) return 0;
+          let next = prev;
+          while (next === prev) {
+            next = Math.floor(Math.random() * QUOTES.length);
+          }
+          return next;
+        });
+      },
+      5 * 60 * 1000
+    );
     return () => window.clearInterval(id);
   }, []);
 
@@ -146,8 +154,8 @@ export default function App() {
       mode === 'focus'
         ? t(lang, 'modeFocus')
         : mode === 'shortBreak'
-        ? t(lang, 'modeShortBreak')
-        : t(lang, 'modeLongBreak');
+          ? t(lang, 'modeShortBreak')
+          : t(lang, 'modeLongBreak');
     document.title = `${m}:${s} · ${label} — Just Juanma`;
   }, [isRunning, secondsLeft, mode, lang]);
 
@@ -223,8 +231,7 @@ export default function App() {
     () => todaySessions.reduce((acc, s) => acc + s.actualMinutes, 0),
     [todaySessions]
   );
-  const blockNumber =
-    (todaySessions.length % Math.max(1, state.settings.longBreakInterval)) + 1;
+  const blockNumber = (todaySessions.length % Math.max(1, state.settings.longBreakInterval)) + 1;
   const breakCounts =
     state.breakCountsToday.date === todayStr
       ? state.breakCountsToday

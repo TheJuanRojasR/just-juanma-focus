@@ -36,7 +36,7 @@ export function useTaskActions({
         tasks: [newTask, ...prev.tasks],
         activeTaskId: isTaskLockedRef.current
           ? prev.activeTaskId
-          : prev.activeTaskId ?? newTask.id,
+          : (prev.activeTaskId ?? newTask.id),
       });
     },
     [stateRef, commitState, isTaskLockedRef]
@@ -118,7 +118,7 @@ export function useTaskActions({
     commitState({
       ...prev,
       tasks: remaining,
-      activeTaskId: activeStillExists ? prev.activeTaskId : remaining[0]?.id ?? null,
+      activeTaskId: activeStillExists ? prev.activeTaskId : (remaining[0]?.id ?? null),
     });
   }, [stateRef, commitState, isTaskLockedRef, showToast]);
 

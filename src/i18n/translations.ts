@@ -132,27 +132,34 @@ export const translations = {
     categoryExists: 'Ya existe una etiqueta con ese nombre.',
 
     dataBackupTitle: 'Respaldo local (JSON)',
-    dataBackupDesc: 'Como la app corre en GitHub Pages sin servidor, tus datos viven en este navegador. Exporta respaldos periódicamente.',
+    dataBackupDesc:
+      'Como la app corre en GitHub Pages sin servidor, tus datos viven en este navegador. Exporta respaldos periódicamente.',
     exportBackup: 'Exportar respaldo',
     importBackup: 'Importar respaldo',
     importSuccess: 'Respaldo importado correctamente ({sessions} sesiones, {tasks} tareas).',
-    importErrorInvalid: 'Archivo inválido o corrupto. Verifica que sea un respaldo JSON de Just Juanma Focus.',
+    importErrorInvalid:
+      'Archivo inválido o corrupto. Verifica que sea un respaldo JSON de Just Juanma Focus.',
     exportSuccess: 'Respaldo descargado.',
 
     qaToolsTitle: 'Herramientas de prueba (QA)',
-    qaToolsDesc: 'Carga 2 meses de historial realista para revisar gráficos, probabilidades y probar casos borde.',
+    qaToolsDesc:
+      'Carga 2 meses de historial realista para revisar gráficos, probabilidades y probar casos borde.',
     loadDemoData: 'Cargar datos demo (2 meses)',
     demoLoaded: 'Datos de prueba cargados correctamente.',
     clearAllData: 'Borrar todos los datos',
-    clearAllConfirm: 'Esto eliminará todas tus tareas y sesiones guardadas en este navegador. ¿Continuar?',
+    clearAllConfirm:
+      'Esto eliminará todas tus tareas y sesiones guardadas en este navegador. ¿Continuar?',
     dataCleared: 'Todos los datos fueron eliminados.',
     close: 'Cerrar',
     saveSettings: 'Guardar',
     discardSettingsConfirm: '¿Descartar los cambios sin guardar?',
     pauseBeforeModeChange: 'Pausa el temporizador antes de cambiar de modo.',
-    cannotCompleteActiveLocked: 'No puedes completar la tarea activa mientras el temporizador está en curso.',
-    cannotSwitchActiveLocked: 'No puedes cambiar ni quitar la tarea mientras el temporizador está en curso.',
-    cannotDeleteActiveLocked: 'No puedes eliminar la tarea activa mientras el temporizador está en curso.',
+    cannotCompleteActiveLocked:
+      'No puedes completar la tarea activa mientras el temporizador está en curso.',
+    cannotSwitchActiveLocked:
+      'No puedes cambiar ni quitar la tarea mientras el temporizador está en curso.',
+    cannotDeleteActiveLocked:
+      'No puedes eliminar la tarea activa mientras el temporizador está en curso.',
     cannotDeleteTagWithTasks: 'No puedes eliminar una etiqueta con tareas asignadas.',
     newDayBlocked: 'Termina o reinicia el bloque antes de iniciar un nuevo día.',
     searchTasks: 'Buscar tareas',
@@ -184,8 +191,18 @@ export const translations = {
     ytFooter: 'Learning, Growing, Becoming. — Just Juanma (@imjustjuanma)',
 
     months: [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
     ],
     weekdaysShort: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
   },
@@ -320,15 +337,18 @@ export const translations = {
     categoryExists: 'A tag with that name already exists.',
 
     dataBackupTitle: 'Local backup (JSON)',
-    dataBackupDesc: 'Since this app runs on GitHub Pages with no server, your data lives in this browser. Export backups regularly.',
+    dataBackupDesc:
+      'Since this app runs on GitHub Pages with no server, your data lives in this browser. Export backups regularly.',
     exportBackup: 'Export backup',
     importBackup: 'Import backup',
     importSuccess: 'Backup imported ({sessions} sessions, {tasks} tasks).',
-    importErrorInvalid: 'Invalid or corrupted file. Make sure it is a Just Juanma Focus JSON backup.',
+    importErrorInvalid:
+      'Invalid or corrupted file. Make sure it is a Just Juanma Focus JSON backup.',
     exportSuccess: 'Backup downloaded.',
 
     qaToolsTitle: 'Testing tools (QA)',
-    qaToolsDesc: 'Load 2 months of realistic history to inspect charts, probabilities, and edge cases.',
+    qaToolsDesc:
+      'Load 2 months of realistic history to inspect charts, probabilities, and edge cases.',
     loadDemoData: 'Load demo data (2 months)',
     demoLoaded: 'Demo data loaded successfully.',
     clearAllData: 'Clear all data',
@@ -372,8 +392,18 @@ export const translations = {
     ytFooter: 'Learning, Growing, Becoming. — Just Juanma (@imjustjuanma)',
 
     months: [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ],
     weekdaysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   },

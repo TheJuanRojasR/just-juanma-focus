@@ -13,7 +13,9 @@ interface SettingsModalProps {
   onClose: () => void;
   onSaveSettings: (next: AppSettings) => void;
   onExportBackup: () => void;
-  onImportBackup: (jsonText: string) => { ok: true; sessions: number; tasks: number } | { ok: false };
+  onImportBackup: (
+    jsonText: string
+  ) => { ok: true; sessions: number; tasks: number } | { ok: false };
   onLoadDemo: () => void;
   onClearAll: () => void;
 }
@@ -125,7 +127,8 @@ export const SettingsModal = memo(function SettingsModal({
       setStatusMsg(t(language, 'notificationsDenied'));
       return;
     }
-    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    const perm =
+      Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     if (perm === 'granted') {
       setDraft({ ...draft, notificationsEnabled: true });
       setStatusMsg(null);
@@ -170,7 +173,12 @@ export const SettingsModal = memo(function SettingsModal({
           <h2 id="settings-modal-title" className="card-title">
             {t(language, 'settingsTitle')}
           </h2>
-          <button type="button" className="task-icon-btn" onClick={requestClose} aria-label={t(language, 'close')}>
+          <button
+            type="button"
+            className="task-icon-btn"
+            onClick={requestClose}
+            aria-label={t(language, 'close')}
+          >
             <X size={18} />
           </button>
         </div>
@@ -191,8 +199,8 @@ export const SettingsModal = memo(function SettingsModal({
               {id === 'timer'
                 ? t(language, 'tabTimer')
                 : id === 'audio'
-                ? t(language, 'tabAudio')
-                : t(language, 'tabData')}
+                  ? t(language, 'tabAudio')
+                  : t(language, 'tabData')}
             </button>
           ))}
         </div>
@@ -316,7 +324,9 @@ export const SettingsModal = memo(function SettingsModal({
               </div>
 
               <div className="toggle-row">
-                <span id="setting-notifications-enabled">{t(language, 'notificationsEnabled')}</span>
+                <span id="setting-notifications-enabled">
+                  {t(language, 'notificationsEnabled')}
+                </span>
                 <button
                   type="button"
                   role="switch"

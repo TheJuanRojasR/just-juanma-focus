@@ -127,7 +127,9 @@ export function aggregateByDay(
 
 export function calculateStreaks(sessions: SessionRecord[]): StreakResult {
   const activeDates = Array.from(
-    new Set(sessions.filter((s) => s.status === 'completed' && s.actualMinutes > 0).map((s) => s.date))
+    new Set(
+      sessions.filter((s) => s.status === 'completed' && s.actualMinutes > 0).map((s) => s.date)
+    )
   ).sort();
 
   if (activeDates.length === 0) {
@@ -253,7 +255,8 @@ export function calculateConsistency(
   );
 
   const activeDays = activeDates.size;
-  const percentage = elapsedDays > 0 ? Math.min(100, Math.round((activeDays / elapsedDays) * 100)) : 0;
+  const percentage =
+    elapsedDays > 0 ? Math.min(100, Math.round((activeDays / elapsedDays) * 100)) : 0;
   return { percentage, activeDays, elapsedDays };
 }
 
@@ -283,7 +286,9 @@ export function calculateMonthlyGoalProbability(
   if (isPastMonth) {
     const met = currentMinutes >= targetMinutes;
     return {
-      probability: met ? 100 : Math.min(99, Math.round((currentMinutes / Math.max(1, targetMinutes)) * 100)),
+      probability: met
+        ? 100
+        : Math.min(99, Math.round((currentMinutes / Math.max(1, targetMinutes)) * 100)),
       targetHours,
       currentHours,
       currentDailyAvg: Math.round(currentMinutes / daysInMonth),
@@ -463,7 +468,9 @@ export function generateYouTubeSummary(
     for (const task of tasks) {
       const mark = task.completed ? '[x]' : '[ ]';
       const cat = catMap.get(task.categoryId) ?? t(lang, 'noTag');
-      lines.push(`${mark} ${task.title} (${cat}) — ${task.completedPomodoros}/${task.estimatedPomodoros}`);
+      lines.push(
+        `${mark} ${task.title} (${cat}) — ${task.completedPomodoros}/${task.estimatedPomodoros}`
+      );
     }
   }
 

@@ -1,11 +1,7 @@
 import { useCallback } from 'react';
 import type { AppSettings, AppState } from '../types';
 import { t } from '../i18n/translations';
-import {
-  createInitialState,
-  exportBackup,
-  validateAndParseBackup,
-} from '../utils/storage';
+import { createInitialState, exportBackup, validateAndParseBackup } from '../utils/storage';
 import { generateDemoData, mergeDemoData } from '../utils/demoData';
 import { makeId } from '../utils/id';
 

@@ -1,12 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Flame,
-  Target,
-  TrendingUp,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Flame, Target, TrendingUp } from 'lucide-react';
 import type { Category, Language, SessionRecord } from '../types';
 import { t, translations } from '../i18n/translations';
 import {
@@ -108,19 +101,19 @@ export const StatsDashboard = memo(function StatsDashboard({
     slot === 'morning'
       ? t(language, 'slotMorning')
       : slot === 'afternoon'
-      ? t(language, 'slotAfternoon')
-      : slot === 'night'
-      ? t(language, 'slotNight')
-      : t(language, 'noDataYet');
+        ? t(language, 'slotAfternoon')
+        : slot === 'night'
+          ? t(language, 'slotNight')
+          : t(language, 'noDataYet');
 
   const slotRange =
     slot === 'morning'
       ? t(language, 'slotMorningRange')
       : slot === 'afternoon'
-      ? t(language, 'slotAfternoonRange')
-      : slot === 'night'
-      ? t(language, 'slotNightRange')
-      : '—';
+        ? t(language, 'slotAfternoonRange')
+        : slot === 'night'
+          ? t(language, 'slotNightRange')
+          : '—';
 
   function getHeatLevel(minutes: number): number {
     if (minutes <= 0) return 0;
@@ -229,9 +222,7 @@ export const StatsDashboard = memo(function StatsDashboard({
           <span className="kpi-label">
             <TrendingUp size={14} /> {t(language, 'productiveSlot')}
           </span>
-          <span className="kpi-value kpi-value-slot">
-            {slotLabel}
-          </span>
+          <span className="kpi-value kpi-value-slot">{slotLabel}</span>
           <span className="kpi-detail mono">{slotRange}</span>
         </div>
       </div>
@@ -257,13 +248,13 @@ export const StatsDashboard = memo(function StatsDashboard({
               {probability.status === 'achieved'
                 ? t(language, 'goalAlreadyMet')
                 : probability.status === 'closed_met'
-                ? t(language, 'monthClosedMet')
-                : probability.status === 'closed_missed'
-                ? t(language, 'monthClosedMissed', { missing: probability.missingHours })
-                : t(language, 'paceDetail', {
-                    avg: probability.currentDailyAvg,
-                    req: probability.requiredDailyMinutes,
-                  })}
+                  ? t(language, 'monthClosedMet')
+                  : probability.status === 'closed_missed'
+                    ? t(language, 'monthClosedMissed', { missing: probability.missingHours })
+                    : t(language, 'paceDetail', {
+                        avg: probability.currentDailyAvg,
+                        req: probability.requiredDailyMinutes,
+                      })}
             </p>
           </div>
 
@@ -389,9 +380,7 @@ export const StatsDashboard = memo(function StatsDashboard({
         <section className="card">
           <h2 className="card-title">{t(language, 'categoryDistTitle')}</h2>
           {catDist.length === 0 ? (
-            <div className="empty-state stats-empty-state">
-              {t(language, 'noSessionsMonth')}
-            </div>
+            <div className="empty-state stats-empty-state">{t(language, 'noSessionsMonth')}</div>
           ) : (
             <div className="cat-dist-list">
               {catDist.map((item, idx) => (
@@ -499,13 +488,7 @@ export const StatsDashboard = memo(function StatsDashboard({
                   onBlur={() => setHoveredDay(null)}
                   onClick={() => setHoveredDay(d.date)}
                 >
-                  <rect
-                    x={x}
-                    y={padTop}
-                    width={barW}
-                    height={plotH}
-                    fill="transparent"
-                  />
+                  <rect x={x} y={padTop} width={barW} height={plotH} fill="transparent" />
                   <rect
                     x={x}
                     y={y}

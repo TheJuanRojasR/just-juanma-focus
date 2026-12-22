@@ -47,12 +47,7 @@ function isValidPhaseDuration(value: unknown): value is number {
 }
 
 function isValidRemaining(value: unknown, duration: number): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value > 0 &&
-    value <= duration
-  );
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= duration;
 }
 
 function parseIsoDateOrNull(value: unknown): string | null {
@@ -80,11 +75,7 @@ export function parsePersistedTimer(
       const phaseDurationSeconds = Math.round(obj.phaseDurationSeconds);
       const sessionStartedAt = mode === 'focus' ? parseIsoDateOrNull(obj.sessionStartedAt) : null;
 
-      if (
-        obj.isRunning === true &&
-        typeof obj.endsAt === 'number' &&
-        Number.isFinite(obj.endsAt)
-      ) {
+      if (obj.isRunning === true && typeof obj.endsAt === 'number' && Number.isFinite(obj.endsAt)) {
         const secondsLeft = Math.max(
           0,
           Math.min(phaseDurationSeconds, Math.ceil((obj.endsAt - now) / 1000))

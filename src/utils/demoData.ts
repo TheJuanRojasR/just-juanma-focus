@@ -32,10 +32,7 @@ const SAMPLE_TASKS_BY_CATEGORY: Record<string, string[]> = {
     'Refactor components & review diff',
     'Write README & test plan',
   ],
-  personal: [
-    'Daily reflection & planning',
-    'Monthly goal review',
-  ],
+  personal: ['Daily reflection & planning', 'Monthly goal review'],
 };
 
 function seededRandom(seed: number): () => number {
@@ -73,10 +70,10 @@ export function generateDemoData(): DemoData {
         catRoll < 0.36
           ? categories[0]
           : catRoll < 0.68
-          ? categories[1]
-          : catRoll < 0.9
-          ? categories[2]
-          : categories[3];
+            ? categories[1]
+            : catRoll < 0.9
+              ? categories[2]
+              : categories[3];
 
       const titles = SAMPLE_TASKS_BY_CATEGORY[categoryId];
       const taskTitle = titles[Math.floor(rand() * titles.length)];
@@ -87,8 +84,8 @@ export function generateDemoData(): DemoData {
         hourRoll < 0.25
           ? 8 + Math.floor(rand() * 3)
           : hourRoll < 0.68
-          ? 14 + Math.floor(rand() * 5)
-          : 19 + Math.floor(rand() * 4);
+            ? 14 + Math.floor(rand() * 5)
+            : 19 + Math.floor(rand() * 4);
 
       const startedAt = new Date(day);
       startedAt.setHours(hourOfDay, Math.floor(rand() * 40), 0, 0);
@@ -167,8 +164,7 @@ export function mergeDemoData(state: AppState, demo: DemoData, now: Date = new D
     const existing =
       state.categories.find((category) => category.id === demoCategory.id) ??
       state.categories.find(
-        (category) =>
-          category.name.trim().toLowerCase() === demoCategory.name.trim().toLowerCase()
+        (category) => category.name.trim().toLowerCase() === demoCategory.name.trim().toLowerCase()
       );
 
     if (existing) {
@@ -186,9 +182,7 @@ export function mergeDemoData(state: AppState, demo: DemoData, now: Date = new D
 
   const sessions: SessionRecord[] = demo.sessions.map((session) => ({
     ...session,
-    categoryId: session.categoryId
-      ? idMap.get(session.categoryId) ?? session.categoryId
-      : null,
+    categoryId: session.categoryId ? (idMap.get(session.categoryId) ?? session.categoryId) : null,
   }));
 
   const completedBlocksToday = sessions.filter(

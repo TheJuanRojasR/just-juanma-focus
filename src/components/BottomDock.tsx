@@ -32,11 +32,7 @@ export const BottomDock = memo(function BottomDock({
         <RotateCcw size={17} />
       </button>
 
-      <button
-        type="button"
-        className="dock-primary-btn"
-        onClick={onToggleRun}
-      >
+      <button type="button" className="dock-primary-btn" onClick={onToggleRun}>
         {isRunning ? <Pause size={16} /> : <Play size={16} />}
         <span>{isRunning ? t(language, 'pause') : t(language, 'start')}</span>
       </button>

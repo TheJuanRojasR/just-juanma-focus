@@ -40,7 +40,10 @@ function localDate(day: number, hour: number, minute: number): Date {
   return new Date(2026, 11, day, hour, minute, 0, 0);
 }
 
-function focusInput(endedAt: Date, overrides: Partial<Parameters<typeof recordFocusSession>[1]> = {}) {
+function focusInput(
+  endedAt: Date,
+  overrides: Partial<Parameters<typeof recordFocusSession>[1]> = {}
+) {
   return {
     id: `sess-${endedAt.getTime()}`,
     startedAt: new Date(endedAt.getTime() - 50 * 60000),
@@ -317,7 +320,10 @@ describe('recordBreakCompletion', () => {
     };
     const state = makeState({
       completedFocusBlocksToday: 2,
-      sessions: [{ ...completedSession, id: 's1' }, { ...completedSession, id: 's2' }],
+      sessions: [
+        { ...completedSession, id: 's1' },
+        { ...completedSession, id: 's2' },
+      ],
       breakCountsToday: { date: TODAY, shortBreak: 1, longBreak: 0 },
     });
     const now = localDate(22, 12, 0);

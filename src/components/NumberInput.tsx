@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface NumberInputProps {
   value: number;
@@ -17,18 +17,12 @@ export function NumberInput({
   className = 'input mono',
   ariaLabel,
 }: NumberInputProps) {
-  const [text, setText] = useState(String(value));
-  const [focused, setFocused] = useState(false);
-
-  useEffect(() => {
-    if (!focused) {
-      setText(String(value));
-    }
-  }, [value, focused]);
+  const [editingText, setEditingText] = useState<string | null>(null);
+  const text = editingText ?? String(value);
 
   function handleChange(raw: string) {
     const digitsOnly = raw.replace(/[^\d]/g, '');
-    setText(digitsOnly);
+    setEditingText(digitsOnly);
     if (digitsOnly !== '') {
       const parsed = parseInt(digitsOnly, 10);
       if (Number.isFinite(parsed)) {
@@ -38,16 +32,15 @@ export function NumberInput({
   }
 
   function handleBlur() {
-    setFocused(false);
-    if (text === '') {
-      setText(String(value));
+    if (editingText === null || editingText === '') {
+      setEditingText(null);
       return;
     }
-    const parsed = parseInt(text, 10);
+    const parsed = parseInt(editingText, 10);
     const clamped = Number.isFinite(parsed)
       ? Math.max(min, Math.min(max, parsed))
       : Math.max(min, Math.min(max, value));
-    setText(String(clamped));
+    setEditingText(null);
     onChange(clamped);
   }
 
@@ -59,7 +52,7 @@ export function NumberInput({
       className={className}
       value={text}
       aria-label={ariaLabel}
-      onFocus={() => setFocused(true)}
+      onFocus={() => setEditingText(String(value))}
       onChange={(e) => handleChange(e.target.value)}
       onBlur={handleBlur}
     />

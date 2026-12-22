@@ -100,7 +100,9 @@ export const TodoList = memo(function TodoList({
     const trimmed = title.trim();
     if (!trimmed) return;
     const safeEst = Math.max(1, Math.min(12, Math.round(estimated) || 1));
-    const safeCat = categories.some((c) => c.id === categoryId) ? categoryId : categories[0]?.id ?? '';
+    const safeCat = categories.some((c) => c.id === categoryId)
+      ? categoryId
+      : (categories[0]?.id ?? '');
     onAddTask(trimmed, safeCat, safeEst);
     setTitle('');
     setEstimated(1);
@@ -261,9 +263,7 @@ export const TodoList = memo(function TodoList({
 
             <div className="cat-list">
               {categories.length === 0 ? (
-                <div className="empty-state">
-                  {t(language, 'noTagsYet')}
-                </div>
+                <div className="empty-state">{t(language, 'noTagsYet')}</div>
               ) : (
                 categories.map((cat) => {
                   const assignedCount = tasks.filter((task) => task.categoryId === cat.id).length;
@@ -307,11 +307,7 @@ export const TodoList = memo(function TodoList({
         ) : (
           <>
             {!addOpen ? (
-              <button
-                type="button"
-                className="drawer-add-trigger"
-                onClick={() => setAddOpen(true)}
-              >
+              <button type="button" className="drawer-add-trigger" onClick={() => setAddOpen(true)}>
                 <Plus size={15} />
                 <span>{t(language, 'todoPlaceholder')}</span>
               </button>
@@ -368,132 +364,148 @@ export const TodoList = memo(function TodoList({
             )}
 
             <div className="drawer-task-list">
-          {filteredTasks.length === 0 ? (
-            <div className="empty-state">
-              {tasks.length === 0 ? t(language, 'emptyTasks') : t(language, 'emptyFilteredTasks')}
-            </div>
-          ) : (
-            filteredTasks.map((task) => {
-              const isActive = task.id === activeTaskId;
-              const isEditing = editingId === task.id;
+              {filteredTasks.length === 0 ? (
+                <div className="empty-state">
+                  {tasks.length === 0
+                    ? t(language, 'emptyTasks')
+                    : t(language, 'emptyFilteredTasks')}
+                </div>
+              ) : (
+                filteredTasks.map((task) => {
+                  const isActive = task.id === activeTaskId;
+                  const isEditing = editingId === task.id;
 
-              if (isEditing) {
-                return (
-                  <div key={task.id} className="task-form">
-                    <input
-                      type="text"
-                      className="input"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      maxLength={120}
-                      autoFocus
-                    />
-                    <div className="task-form-row">
-                      <CustomSelect
-                        value={categories.some((c) => c.id === editCat) ? editCat : ''}
-                        placeholder={t(language, 'noTag')}
-                        ariaLabel={t(language, 'tagLabel')}
-                        options={[
-                          { value: '', label: t(language, 'noTag') },
-                          ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
-                        ]}
-                        onChange={setEditCat}
-                      />
-                      <NumberInput
-                        className="input mono est-edit-input"
-                        min={1}
-                        max={12}
-                        value={editEst}
-                        onChange={setEditEst}
-                        ariaLabel={t(language, 'estPomodorosShort')}
-                      />
-                      <div className="task-edit-actions">
+                  if (isEditing) {
+                    return (
+                      <div key={task.id} className="task-form">
+                        <input
+                          type="text"
+                          className="input"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          maxLength={120}
+                          autoFocus
+                        />
+                        <div className="task-form-row">
+                          <CustomSelect
+                            value={categories.some((c) => c.id === editCat) ? editCat : ''}
+                            placeholder={t(language, 'noTag')}
+                            ariaLabel={t(language, 'tagLabel')}
+                            options={[
+                              { value: '', label: t(language, 'noTag') },
+                              ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
+                            ]}
+                            onChange={setEditCat}
+                          />
+                          <NumberInput
+                            className="input mono est-edit-input"
+                            min={1}
+                            max={12}
+                            value={editEst}
+                            onChange={setEditEst}
+                            ariaLabel={t(language, 'estPomodorosShort')}
+                          />
+                          <div className="task-edit-actions">
+                            <button
+                              type="button"
+                              className="btn-small"
+                              onClick={() => commitEdit(task.id)}
+                              aria-label={t(language, 'saveEdit')}
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-small outline"
+                              onClick={() => setEditingId(null)}
+                              aria-label={t(language, 'cancelEdit')}
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={task.id}
+                      className={`task-item drawer-task-item ${isActive ? 'active' : ''} ${task.completed ? 'completed' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className={`task-check round ${task.completed ? 'checked' : ''}`}
+                        disabled={isTaskLocked && isActive}
+                        onClick={() => onToggleTask(task.id)}
+                        title={
+                          isTaskLocked && isActive
+                            ? t(language, 'cannotCompleteActiveLocked')
+                            : undefined
+                        }
+                        aria-label={t(language, task.completed ? 'markIncomplete' : 'markComplete')}
+                      >
+                        {task.completed && <Check size={12} strokeWidth={3} />}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="task-body"
+                        disabled={isTaskLocked && !isActive}
+                        onClick={() => onSelectActive(isActive ? null : task.id)}
+                        title={
+                          isTaskLocked
+                            ? t(language, 'taskLockedTooltip')
+                            : t(language, 'selectActive')
+                        }
+                      >
+                        <span className="task-title task-title-row">
+                          {isActive && isTaskLocked && (
+                            <Lock size={12} className="task-lock-icon" />
+                          )}
+                          <span>{task.title}</span>
+                        </span>
+                        {catMap.has(task.categoryId) && (
+                          <span className="task-sub">
+                            <span className="cat-badge">{catMap.get(task.categoryId)}</span>
+                          </span>
+                        )}
+                      </button>
+
+                      <span className="pom-badge mono">
+                        {task.completedPomodoros}/{task.estimatedPomodoros}
+                      </span>
+
+                      <div className="task-actions drawer-task-actions">
                         <button
                           type="button"
-                          className="btn-small"
-                          onClick={() => commitEdit(task.id)}
-                          aria-label={t(language, 'saveEdit')}
+                          className="task-icon-btn"
+                          onClick={() => startEdit(task)}
+                          title={t(language, 'editTask')}
+                          aria-label={t(language, 'editTask')}
                         >
-                          <Check size={14} />
+                          <Pencil size={13} />
                         </button>
                         <button
                           type="button"
-                          className="btn-small outline"
-                          onClick={() => setEditingId(null)}
-                          aria-label={t(language, 'cancelEdit')}
+                          className="task-icon-btn"
+                          disabled={isTaskLocked && isActive}
+                          onClick={() => onDeleteTask(task.id)}
+                          title={
+                            isTaskLocked && isActive
+                              ? t(language, 'cannotDeleteActiveLocked')
+                              : t(language, 'deleteTask')
+                          }
+                          aria-label={t(language, 'deleteTask')}
                         >
-                          <X size={14} />
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={task.id}
-                  className={`task-item drawer-task-item ${isActive ? 'active' : ''} ${task.completed ? 'completed' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className={`task-check round ${task.completed ? 'checked' : ''}`}
-                    disabled={isTaskLocked && isActive}
-                    onClick={() => onToggleTask(task.id)}
-                    title={isTaskLocked && isActive ? t(language, 'cannotCompleteActiveLocked') : undefined}
-                    aria-label={t(language, task.completed ? 'markIncomplete' : 'markComplete')}
-                  >
-                    {task.completed && <Check size={12} strokeWidth={3} />}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="task-body"
-                    disabled={isTaskLocked && !isActive}
-                    onClick={() => onSelectActive(isActive ? null : task.id)}
-                    title={isTaskLocked ? t(language, 'taskLockedTooltip') : t(language, 'selectActive')}
-                  >
-                    <span className="task-title task-title-row">
-                      {isActive && isTaskLocked && <Lock size={12} className="task-lock-icon" />}
-                      <span>{task.title}</span>
-                    </span>
-                    {catMap.has(task.categoryId) && (
-                      <span className="task-sub">
-                        <span className="cat-badge">{catMap.get(task.categoryId)}</span>
-                      </span>
-                    )}
-                  </button>
-
-                  <span className="pom-badge mono">
-                    {task.completedPomodoros}/{task.estimatedPomodoros}
-                  </span>
-
-                  <div className="task-actions drawer-task-actions">
-                    <button
-                      type="button"
-                      className="task-icon-btn"
-                      onClick={() => startEdit(task)}
-                      title={t(language, 'editTask')}
-                      aria-label={t(language, 'editTask')}
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="task-icon-btn"
-                      disabled={isTaskLocked && isActive}
-                      onClick={() => onDeleteTask(task.id)}
-                      title={isTaskLocked && isActive ? t(language, 'cannotDeleteActiveLocked') : t(language, 'deleteTask')}
-                      aria-label={t(language, 'deleteTask')}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                  );
+                })
+              )}
+            </div>
 
             <div className="todo-footer">
               <button

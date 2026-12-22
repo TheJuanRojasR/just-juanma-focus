@@ -13,15 +13,19 @@ import {
 } from '../utils/timer';
 
 interface UsePomodoroTimerOptions {
+  initialSettings: AppSettings;
   stateRef: { current: AppState };
   commitState: (next: AppState) => void;
   showToast: (message: string) => void;
 }
 
-export function usePomodoroTimer({ stateRef, commitState, showToast }: UsePomodoroTimerOptions) {
-  const [timer, setTimer] = useState<TimerState>(() =>
-    loadTimerState(stateRef.current.settings)
-  );
+export function usePomodoroTimer({
+  initialSettings,
+  stateRef,
+  commitState,
+  showToast,
+}: UsePomodoroTimerOptions) {
+  const [timer, setTimer] = useState<TimerState>(() => loadTimerState(initialSettings));
   const timerRef = useRef(timer);
   useEffect(() => {
     timerRef.current = timer;
@@ -29,15 +33,16 @@ export function usePomodoroTimer({ stateRef, commitState, showToast }: UsePomodo
 
   // Persist the timer snapshot. While running, remaining time is derived from endsAt,
   // so we only persist on phase/pause/resume transitions instead of every tick.
+  const persistedSeconds = timer.isRunning ? null : timer.secondsLeft;
   useEffect(() => {
-    saveTimerState(timer);
+    saveTimerState(timerRef.current);
   }, [
     timer.mode,
     timer.isRunning,
     timer.endsAt,
     timer.phaseDurationSeconds,
     timer.sessionStartedAt,
-    timer.isRunning ? null : timer.secondsLeft,
+    persistedSeconds,
   ]);
 
   const completedEndsAtRef = useRef<number | null>(null);
@@ -109,8 +114,7 @@ export function usePomodoroTimer({ stateRef, commitState, showToast }: UsePomodo
           phaseDurationSeconds: duration,
           isRunning: autoStart,
           endsAt: autoStart ? now + duration * 1000 : null,
-          sessionStartedAt:
-            nextMode === 'focus' && autoStart ? new Date(now).toISOString() : null,
+          sessionStartedAt: nextMode === 'focus' && autoStart ? new Date(now).toISOString() : null,
         };
         timerRef.current = nextTimer;
         setTimer(nextTimer);
@@ -157,10 +161,7 @@ export function usePomodoroTimer({ stateRef, commitState, showToast }: UsePomodo
     const duration = timer.phaseDurationSeconds;
 
     const update = () => {
-      const remaining = Math.max(
-        0,
-        Math.min(duration, Math.ceil((endsAt - Date.now()) / 1000))
-      );
+      const remaining = Math.max(0, Math.min(duration, Math.ceil((endsAt - Date.now()) / 1000)));
       setTimer((prev) => {
         if (!prev.isRunning || prev.endsAt !== endsAt || prev.secondsLeft === remaining) {
           return prev;

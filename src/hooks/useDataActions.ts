@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { AppSettings, AppState } from '../types';
+import type { AppSettings, AppState, ToastOptions } from '../types';
 import { t } from '../i18n/translations';
 import { createInitialState, exportBackup, validateAndParseBackup } from '../utils/storage';
 import { generateDemoData, mergeDemoData } from '../utils/demoData';
@@ -10,7 +10,7 @@ interface UseDataActionsOptions {
   commitState: (next: AppState) => void;
   resetTimerToIdle: (settings: AppSettings) => void;
   applyTimerSettings: (settings: AppSettings) => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, options?: ToastOptions) => void;
 }
 
 export function useDataActions({

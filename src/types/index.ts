@@ -10,6 +10,12 @@ export interface BreakCountsToday {
   longBreak: number;
 }
 
+export interface ToastOptions {
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
+}
+
 export interface TimerState {
   mode: TimerMode;
   secondsLeft: number;

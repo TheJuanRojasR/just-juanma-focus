@@ -2323,3 +2323,42 @@ button.heat-cell {
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+/* Actionable toast and reset confirmation dialog */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toast-action {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.reset-modal {
+  max-width: 420px;
+}
+
+.reset-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+}
+
+.reset-modal-description {
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.reset-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}

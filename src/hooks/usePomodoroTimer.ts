@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppSettings, AppState, TimerMode, TimerState } from '../types';
+import type { AppSettings, AppState, ToastOptions, TimerMode, TimerState } from '../types';
 import { t } from '../i18n/translations';
 import { recordBreakCompletion, recordFocusSession } from '../utils/appState';
 import { makeId } from '../utils/id';
@@ -16,7 +16,7 @@ interface UsePomodoroTimerOptions {
   initialSettings: AppSettings;
   stateRef: { current: AppState };
   commitState: (next: AppState) => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, options?: ToastOptions) => void;
 }
 
 export function usePomodoroTimer({
@@ -46,6 +46,11 @@ export function usePomodoroTimer({
   ]);
 
   const completedEndsAtRef = useRef<number | null>(null);
+  const pendingResetRef = useRef<{
+    timer: TimerState;
+    nowMs: number;
+    wasRunning: boolean;
+  } | null>(null);
 
   const logCancelledIfElapsed = useCallback(
     (snapshot: TimerState) => {
@@ -228,21 +233,103 @@ export function usePomodoroTimer({
     });
   }, []);
 
-  const reset = useCallback(() => {
-    const current = timerRef.current;
-    logCancelledIfElapsed(current);
-    const duration = getModeDurationSeconds(current.mode, stateRef.current.settings);
+  const resetTimerToFull = useCallback((mode: TimerMode, settings: AppSettings) => {
+    const duration = getModeDurationSeconds(mode, settings);
     const next: TimerState = {
-      mode: current.mode,
+      mode,
       secondsLeft: duration,
       phaseDurationSeconds: duration,
       isRunning: false,
       endsAt: null,
       sessionStartedAt: null,
     };
+    completedEndsAtRef.current = null;
     timerRef.current = next;
     setTimer(next);
-  }, [logCancelledIfElapsed, stateRef]);
+  }, []);
+
+  const requestReset = useCallback((): { elapsedMinutes: number } | null => {
+    const current = timerRef.current;
+    const nowMs = Date.now();
+    const remaining = getRemainingSeconds(current, nowMs);
+    const elapsedSeconds = current.phaseDurationSeconds - remaining;
+
+    if (current.mode === 'focus' && elapsedSeconds >= 60) {
+      const wasRunning = current.isRunning;
+      const paused: TimerState = {
+        ...current,
+        isRunning: false,
+        endsAt: null,
+        secondsLeft: remaining,
+      };
+      timerRef.current = paused;
+      setTimer(paused);
+      pendingResetRef.current = { timer: paused, nowMs, wasRunning };
+      return { elapsedMinutes: Math.max(1, Math.floor(elapsedSeconds / 60)) };
+    }
+
+    pendingResetRef.current = null;
+    resetTimerToFull(current.mode, stateRef.current.settings);
+    return null;
+  }, [resetTimerToFull, stateRef]);
+
+  const applyPendingReset = useCallback(
+    (choice: 'save' | 'discard') => {
+      const pending = pendingResetRef.current;
+      if (!pending) return;
+      pendingResetRef.current = null;
+      const snapshot = pending.timer;
+
+      if (choice === 'save') {
+        const elapsedSeconds =
+          snapshot.phaseDurationSeconds - getRemainingSeconds(snapshot, pending.nowMs);
+        const actualMinutes = Math.max(1, Math.floor(elapsedSeconds / 60));
+        const endedAt = new Date(pending.nowMs);
+        const startedAt = snapshot.sessionStartedAt
+          ? new Date(snapshot.sessionStartedAt)
+          : new Date(pending.nowMs - elapsedSeconds * 1000);
+        const updated = recordFocusSession(
+          stateRef.current,
+          {
+            id: makeId('sess'),
+            startedAt,
+            endedAt,
+            plannedMinutes: Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60)),
+            actualMinutes,
+            status: 'cancelled',
+          },
+          endedAt
+        );
+        commitState(updated);
+        showToast(t(updated.settings.language, 'partialSessionSaved', { minutes: actualMinutes }));
+      }
+
+      resetTimerToFull(snapshot.mode, stateRef.current.settings);
+    },
+    [stateRef, commitState, showToast, resetTimerToFull]
+  );
+
+  const cancelPendingReset = useCallback(() => {
+    const pending = pendingResetRef.current;
+    if (!pending) return;
+    pendingResetRef.current = null;
+    if (!pending.wasRunning) return;
+
+    const paused = timerRef.current;
+    if (
+      paused.mode !== pending.timer.mode ||
+      paused.sessionStartedAt !== pending.timer.sessionStartedAt
+    ) {
+      return;
+    }
+    const resumed: TimerState = {
+      ...paused,
+      isRunning: true,
+      endsAt: Date.now() + paused.secondsLeft * 1000,
+    };
+    timerRef.current = resumed;
+    setTimer(resumed);
+  }, []);
 
   const changeMode = useCallback(
     (nextMode: TimerMode) => {
@@ -286,10 +373,11 @@ export function usePomodoroTimer({
         : new Date(nowMs - elapsedSeconds * 1000);
       const plannedMinutes = Math.max(1, Math.round(currentTimer.phaseDurationSeconds / 60));
       const actualMinutes = Math.max(1, Math.floor(elapsedSeconds / 60));
+      const sessionId = makeId('sess');
       const updated = recordFocusSession(
         stateRef.current,
         {
-          id: makeId('sess'),
+          id: sessionId,
           startedAt,
           endedAt,
           plannedMinutes,
@@ -300,7 +388,19 @@ export function usePomodoroTimer({
       );
       commitState(updated);
       recordedMinutes = actualMinutes;
-      showToast(t(updated.settings.language, 'partialSessionSaved', { minutes: actualMinutes }));
+      const language = updated.settings.language;
+      showToast(t(language, 'partialSessionSaved', { minutes: actualMinutes }), {
+        actionLabel: t(language, 'undo'),
+        durationMs: 7000,
+        onAction: () => {
+          const latest = stateRef.current;
+          if (!latest.sessions.some((session) => session.id === sessionId)) return;
+          commitState({
+            ...latest,
+            sessions: latest.sessions.filter((session) => session.id !== sessionId),
+          });
+        },
+      });
     }
 
     const duration = getModeDurationSeconds('focus', stateRef.current.settings);
@@ -346,7 +446,9 @@ export function usePomodoroTimer({
     isRunning: timer.isRunning,
     totalSeconds: timer.phaseDurationSeconds,
     toggleRun,
-    reset,
+    requestReset,
+    applyPendingReset,
+    cancelPendingReset,
     changeMode,
     closeActiveFocus,
     resetToIdle,

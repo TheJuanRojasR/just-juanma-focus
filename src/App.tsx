@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppState } from './types';
+import type { AppState, ToastOptions } from './types';
 import { t } from './i18n/translations';
 import { consumeLoadWarning, loadState, saveState } from './utils/storage';
 import { normalizeDayState } from './utils/appState';
@@ -16,6 +16,7 @@ import { BottomDock } from './components/BottomDock';
 import { StatsDashboard } from './components/StatsDashboard';
 import { RecordingView } from './components/RecordingView';
 import { SettingsModal } from './components/SettingsModal';
+import { ResetPrompt } from './components/ResetPrompt';
 
 export default function App() {
   const isObsMode = useMemo(() => {
@@ -38,16 +39,25 @@ export default function App() {
   const [isRecording, setIsRecording] = useState(isObsMode);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+  const [resetPrompt, setResetPrompt] = useState<{ elapsedMinutes: number } | null>(null);
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
+  const showToast = useCallback((message: string, options?: ToastOptions) => {
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+    setToast({
+      message,
+      actionLabel: options?.actionLabel,
+      onAction: options?.onAction,
+    });
+    toastTimerRef.current = window.setTimeout(() => setToast(null), options?.durationMs ?? 2600);
   }, []);
 
   const {
@@ -56,7 +66,9 @@ export default function App() {
     isRunning,
     totalSeconds,
     toggleRun,
-    reset,
+    requestReset,
+    applyPendingReset,
+    cancelPendingReset,
     changeMode,
     closeActiveFocus,
     resetToIdle,
@@ -210,10 +222,30 @@ export default function App() {
     }
   }, []);
 
+  const handleResetRequest = useCallback(() => {
+    const pending = requestReset();
+    if (pending) setResetPrompt(pending);
+  }, [requestReset]);
+
+  const handleResetSave = useCallback(() => {
+    applyPendingReset('save');
+    setResetPrompt(null);
+  }, [applyPendingReset]);
+
+  const handleResetDiscard = useCallback(() => {
+    applyPendingReset('discard');
+    setResetPrompt(null);
+  }, [applyPendingReset]);
+
+  const handleResetContinue = useCallback(() => {
+    cancelPendingReset();
+    setResetPrompt(null);
+  }, [cancelPendingReset]);
+
   // Keyboard shortcuts: Space (Play/Pause), R (Reset), Esc (Close tasks drawer)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (settingsOpen) return;
+      if (settingsOpen || resetPrompt || isRecording) return;
       if (e.key === 'Escape' && tasksOpen) {
         setTasksOpen(false);
         return;
@@ -236,12 +268,12 @@ export default function App() {
         toggleRun();
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        reset();
+        handleResetRequest();
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [settingsOpen, tasksOpen, toggleRun, reset]);
+  }, [settingsOpen, resetPrompt, isRecording, tasksOpen, toggleRun, handleResetRequest]);
 
   const closeTasks = useCallback(() => setTasksOpen(false), []);
   const toggleTasks = useCallback(() => setTasksOpen((prev) => !prev), []);
@@ -348,7 +380,7 @@ export default function App() {
           tasksOpen={tasksOpen}
           language={lang}
           onToggleRun={toggleRun}
-          onReset={reset}
+          onReset={handleResetRequest}
           onToggleTasks={toggleTasks}
         />
       )}
@@ -391,8 +423,38 @@ export default function App() {
         />
       )}
 
+      {resetPrompt && (
+        <ResetPrompt
+          elapsedMinutes={resetPrompt.elapsedMinutes}
+          language={lang}
+          onSave={handleResetSave}
+          onDiscard={handleResetDiscard}
+          onContinue={handleResetContinue}
+        />
+      )}
+
       <div className="toast" role="status" aria-live="polite">
-        {toast}
+        {toast && (
+          <>
+            <span>{toast.message}</span>
+            {toast.actionLabel && toast.onAction && (
+              <button
+                type="button"
+                className="toast-action"
+                onClick={() => {
+                  if (toastTimerRef.current) {
+                    window.clearTimeout(toastTimerRef.current);
+                  }
+                  const action = toast.onAction;
+                  setToast(null);
+                  action?.();
+                }}
+              >
+                {toast.actionLabel}
+              </button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

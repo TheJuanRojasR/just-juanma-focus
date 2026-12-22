@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { AppState, Task } from '../types';
+import type { AppState, Task, ToastOptions } from '../types';
 import { t } from '../i18n/translations';
 import { makeId } from '../utils/id';
 import { generateYouTubeSummary } from '../utils/stats';
@@ -10,7 +10,7 @@ interface UseTaskActionsOptions {
   commitState: (next: AppState) => void;
   isTaskLockedRef: { current: boolean };
   closeActiveFocus: () => number;
-  showToast: (message: string) => void;
+  showToast: (message: string, options?: ToastOptions) => void;
 }
 
 export function useTaskActions({

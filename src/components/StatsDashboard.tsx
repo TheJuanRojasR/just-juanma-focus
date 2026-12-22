@@ -1,0 +1,500 @@
+import { useMemo, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
+import type { Category, Language, SessionRecord } from '../types';
+import { t, translations } from '../i18n/translations';
+import {
+  aggregateByDay,
+  calculateCategoryDistribution,
+  calculateCompletionRate,
+  calculateConsistency,
+  calculateMilestoneProjection,
+  calculateMonthlyGoalProbability,
+  calculateProductiveSlot,
+  calculateStreaks,
+  getMonthSessions,
+} from '../utils/stats';
+
+interface StatsDashboardProps {
+  sessions: SessionRecord[];
+  categories: Category[];
+  dailyGoalMinutes: number;
+  language: Language;
+}
+
+export function StatsDashboard({
+  sessions,
+  categories,
+  dailyGoalMinutes,
+  language,
+}: StatsDashboardProps) {
+  const now = new Date();
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
+  const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+
+  function shiftMonth(delta: number) {
+    const d = new Date(selectedYear, selectedMonth + delta, 1);
+    setSelectedYear(d.getFullYear());
+    setSelectedMonth(d.getMonth());
+    setHoveredDay(null);
+  }
+
+  const monthSessions = useMemo(
+    () => getMonthSessions(sessions, selectedYear, selectedMonth),
+    [sessions, selectedYear, selectedMonth]
+  );
+
+  const dayAggs = useMemo(
+    () => aggregateByDay(sessions, selectedYear, selectedMonth),
+    [sessions, selectedYear, selectedMonth]
+  );
+
+  const monthCompleted = useMemo(
+    () => monthSessions.filter((s) => s.status === 'completed'),
+    [monthSessions]
+  );
+
+  const monthHours = useMemo(() => {
+    const mins = monthCompleted.reduce((acc, s) => acc + s.actualMinutes, 0);
+    return Number((mins / 60).toFixed(1));
+  }, [monthCompleted]);
+
+  const streaks = useMemo(() => calculateStreaks(sessions), [sessions]);
+  const completion = useMemo(() => calculateCompletionRate(monthSessions), [monthSessions]);
+  const slot = useMemo(() => calculateProductiveSlot(monthSessions), [monthSessions]);
+  const probability = useMemo(
+    () => calculateMonthlyGoalProbability(sessions, dailyGoalMinutes, selectedYear, selectedMonth),
+    [sessions, dailyGoalMinutes, selectedYear, selectedMonth]
+  );
+  const consistency = useMemo(
+    () => calculateConsistency(sessions, selectedYear, selectedMonth),
+    [sessions, selectedYear, selectedMonth]
+  );
+  const milestone = useMemo(() => calculateMilestoneProjection(sessions), [sessions]);
+  const catDist = useMemo(
+    () => calculateCategoryDistribution(monthSessions, categories),
+    [monthSessions, categories]
+  );
+
+  // Leading empty cells for Monday-first calendar grid
+  const firstDayOfWeek = (new Date(selectedYear, selectedMonth, 1).getDay() + 6) % 7;
+
+  const maxMinutes = Math.max(dailyGoalMinutes * 1.25, ...dayAggs.map((d) => d.minutes), 60);
+  const hoveredInfo = hoveredDay ? dayAggs.find((d) => d.date === hoveredDay) : null;
+
+  const slotLabel =
+    slot === 'morning'
+      ? t(language, 'slotMorning')
+      : slot === 'afternoon'
+      ? t(language, 'slotAfternoon')
+      : slot === 'night'
+      ? t(language, 'slotNight')
+      : t(language, 'noDataYet');
+
+  const slotRange =
+    slot === 'morning'
+      ? t(language, 'slotMorningRange')
+      : slot === 'afternoon'
+      ? t(language, 'slotAfternoonRange')
+      : slot === 'night'
+      ? t(language, 'slotNightRange')
+      : '—';
+
+  function getHeatLevel(minutes: number): number {
+    if (minutes <= 0) return 0;
+    const ratio = minutes / Math.max(1, dailyGoalMinutes);
+    if (ratio < 0.35) return 1;
+    if (ratio < 0.7) return 2;
+    if (ratio < 1.0) return 3;
+    return 4;
+  }
+
+  const monthName = translations[language].months[selectedMonth];
+  const weekdays = translations[language].weekdaysShort;
+
+  // Bar chart layout constants
+  const chartW = 680;
+  const chartH = 190;
+  const padLeft = 36;
+  const padBottom = 26;
+  const padTop = 14;
+  const plotW = chartW - padLeft - 12;
+  const plotH = chartH - padTop - padBottom;
+  const goalY = padTop + plotH * (1 - dailyGoalMinutes / maxMinutes);
+  const barStep = plotW / dayAggs.length;
+  const barW = Math.max(6, barStep * 0.68);
+
+  return (
+    <div className="stats-stack">
+      <div className="stats-header">
+        <div>
+          <h1 className="stats-title">{t(language, 'statsTitle')}</h1>
+          <p className="stats-subtitle">{t(language, 'statsSubtitle')}</p>
+        </div>
+        <div className="month-switcher">
+          <button
+            type="button"
+            className="task-icon-btn"
+            onClick={() => shiftMonth(-1)}
+            aria-label="Previous month"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <span className="month-label">
+            {monthName} {selectedYear}
+          </span>
+          <button
+            type="button"
+            className="task-icon-btn"
+            onClick={() => shiftMonth(1)}
+            aria-label="Next month"
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Row */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <span className="kpi-label">
+            <Clock size={14} /> {t(language, 'monthHours')}
+          </span>
+          <span className="kpi-value mono">{monthHours}h</span>
+          <span className="kpi-detail">
+            {t(language, 'monthSessions', { count: monthCompleted.length })}
+          </span>
+        </div>
+
+        <div className="kpi-card">
+          <span className="kpi-label">
+            <Flame size={14} /> {t(language, 'streakLabel')}
+          </span>
+          <span className="kpi-value mono">
+            {t(language, 'streakDays', { count: streaks.currentStreak })}
+          </span>
+          <span className="kpi-detail">
+            {t(language, 'bestStreak', { count: streaks.bestStreak })}
+          </span>
+        </div>
+
+        <div className="kpi-card">
+          <span className="kpi-label">
+            <Target size={14} /> {t(language, 'completionRate')}
+          </span>
+          <span className="kpi-value mono">{completion.rate}%</span>
+          <span className="kpi-detail">
+            {t(language, 'completionDetail', {
+              done: completion.completed,
+              cancelled: completion.cancelled,
+            })}
+          </span>
+        </div>
+
+        <div className="kpi-card">
+          <span className="kpi-label">
+            <TrendingUp size={14} /> {t(language, 'productiveSlot')}
+          </span>
+          <span className="kpi-value" style={{ fontSize: '1.35rem' }}>
+            {slotLabel}
+          </span>
+          <span className="kpi-detail mono">{slotRange}</span>
+        </div>
+      </div>
+
+      {/* Probabilities & Projections */}
+      <section className="card">
+        <h2 className="card-title">{t(language, 'probSectionTitle')}</h2>
+        <div className="prob-grid">
+          <div className="prob-block">
+            <div className="prob-top">
+              <span className="kpi-label">{t(language, 'goalProbability')}</span>
+              <span className="prob-value mono">{probability.probability}%</span>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${probability.probability}%` }} />
+            </div>
+            <p className="prob-desc">
+              {t(language, 'goalTargetDetail', {
+                target: probability.targetHours,
+                current: probability.currentHours,
+              })}
+              <br />
+              {probability.status === 'achieved'
+                ? t(language, 'goalAlreadyMet')
+                : probability.status === 'closed_met'
+                ? t(language, 'monthClosedMet')
+                : probability.status === 'closed_missed'
+                ? t(language, 'monthClosedMissed', { missing: probability.missingHours })
+                : t(language, 'paceDetail', {
+                    avg: probability.currentDailyAvg,
+                    req: probability.requiredDailyMinutes,
+                  })}
+            </p>
+          </div>
+
+          <div className="prob-block">
+            <div className="prob-top">
+              <span className="kpi-label">{t(language, 'consistencyLabel')}</span>
+              <span className="prob-value mono">{consistency.percentage}%</span>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${consistency.percentage}%` }} />
+            </div>
+            <p className="prob-desc">
+              {t(language, 'consistencyDetail', {
+                active: consistency.activeDays,
+                elapsed: consistency.elapsedDays,
+              })}
+            </p>
+          </div>
+
+          <div className="prob-block">
+            <div className="prob-top">
+              <span className="kpi-label">
+                {t(language, 'milestoneLabel', { target: milestone.targetHours })}
+              </span>
+              <span className="prob-value mono" style={{ fontSize: '1.15rem' }}>
+                {milestone.daysAway !== null
+                  ? t(language, 'milestoneDaysAway', { days: milestone.daysAway })
+                  : '—'}
+              </span>
+            </div>
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(100, ((milestone.totalHours % 50) / 50) * 100)}%`,
+                }}
+              />
+            </div>
+            <p className="prob-desc">
+              {t(language, 'milestoneCurrent', {
+                total: milestone.totalHours,
+                remaining: milestone.remainingHours,
+              })}
+              <br />
+              {milestone.estimatedDate
+                ? t(language, 'milestoneDate', {
+                    date: milestone.estimatedDate.toLocaleDateString(
+                      language === 'es' ? 'es-CO' : 'en-US',
+                      { year: 'numeric', month: 'short', day: 'numeric' }
+                    ),
+                  })
+                : t(language, 'milestoneNeedsPace')}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Heatmap + Categories */}
+      <div className="charts-grid">
+        <section className="card">
+          <div className="card-header" style={{ marginBottom: 14 }}>
+            <h2 className="card-title">{t(language, 'heatmapTitle')}</h2>
+            <span className="card-meta mono">
+              {hoveredInfo
+                ? t(language, 'dayTooltip', {
+                    date: hoveredInfo.date,
+                    min: Math.round(hoveredInfo.minutes),
+                    count: hoveredInfo.completedCount,
+                  })
+                : `${monthName} ${selectedYear}`}
+            </span>
+          </div>
+
+          <div className="heatmap-weekdays">
+            {weekdays.map((wd) => (
+              <span key={wd}>{wd}</span>
+            ))}
+          </div>
+
+          <div className="heatmap-grid">
+            {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
+              <div key={`empty-${idx}`} className="heat-cell empty" />
+            ))}
+            {dayAggs.map((d) => (
+              <div
+                key={d.date}
+                className={`heat-cell lvl-${getHeatLevel(d.minutes)} mono`}
+                title={t(language, 'dayTooltip', {
+                  date: d.date,
+                  min: Math.round(d.minutes),
+                  count: d.completedCount,
+                })}
+                onMouseEnter={() => setHoveredDay(d.date)}
+                onMouseLeave={() => setHoveredDay(null)}
+              >
+                {d.day}
+              </div>
+            ))}
+          </div>
+
+          <div className="heat-legend">
+            <span>{t(language, 'heatmapLess')}</span>
+            {[0, 1, 2, 3, 4].map((lvl) => (
+              <span
+                key={lvl}
+                className="heat-swatch"
+                style={{ background: `var(--heat-${lvl})` }}
+              />
+            ))}
+            <span>{t(language, 'heatmapMore')}</span>
+          </div>
+        </section>
+
+        <section className="card">
+          <h2 className="card-title">{t(language, 'categoryDistTitle')}</h2>
+          {catDist.length === 0 ? (
+            <div className="empty-state" style={{ marginTop: 14 }}>
+              {t(language, 'noSessionsMonth')}
+            </div>
+          ) : (
+            <div className="cat-dist-list">
+              {catDist.map((item, idx) => (
+                <div key={item.categoryId} className="cat-dist-row">
+                  <div className="cat-dist-top">
+                    <span>{item.name}</span>
+                    <span className="mono" style={{ color: 'var(--text-secondary)' }}>
+                      {item.hours}h · {item.percentage}%
+                    </span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${item.percentage}%`,
+                        opacity: Math.max(0.35, 1 - idx * 0.16),
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Daily Bar Chart */}
+      <section className="card">
+        <div className="card-header">
+          <h2 className="card-title">{t(language, 'dailyChartTitle')}</h2>
+          <span className="card-meta mono">
+            {t(language, 'goalLineLabel', { min: dailyGoalMinutes })}
+          </span>
+        </div>
+
+        <div className="bar-chart-wrap">
+          <svg
+            className="bar-chart-svg"
+            viewBox={`0 0 ${chartW} ${chartH}`}
+            role="img"
+            aria-label={t(language, 'dailyChartTitle')}
+          >
+            {/* Horizontal grid lines */}
+            {[0, 0.5, 1].map((frac) => {
+              const y = padTop + plotH * (1 - frac);
+              const val = Math.round(maxMinutes * frac);
+              return (
+                <g key={frac}>
+                  <line
+                    x1={padLeft}
+                    y1={y}
+                    x2={chartW - 12}
+                    y2={y}
+                    stroke="var(--border)"
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={padLeft - 6}
+                    y={y + 4}
+                    textAnchor="end"
+                    fontSize={10}
+                    fill="var(--text-muted)"
+                    className="mono"
+                  >
+                    {val}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Daily goal dashed line */}
+            <line
+              x1={padLeft}
+              y1={goalY}
+              x2={chartW - 12}
+              y2={goalY}
+              stroke="var(--text-muted)"
+              strokeDasharray="4 4"
+              strokeWidth={1}
+            />
+
+            {/* Bars */}
+            {dayAggs.map((d, i) => {
+              const barH = (d.minutes / maxMinutes) * plotH;
+              const x = padLeft + i * barStep + (barStep - barW) / 2;
+              const y = padTop + plotH - barH;
+              const isHover = hoveredDay === d.date;
+              const showLabel = d.day === 1 || d.day % 5 === 0 || d.day === dayAggs.length;
+
+              return (
+                <g
+                  key={d.date}
+                  onMouseEnter={() => setHoveredDay(d.date)}
+                  onMouseLeave={() => setHoveredDay(null)}
+                >
+                  <rect
+                    x={x}
+                    y={padTop}
+                    width={barW}
+                    height={plotH}
+                    fill="transparent"
+                  />
+                  <rect
+                    x={x}
+                    y={y}
+                    width={barW}
+                    height={Math.max(0, barH)}
+                    rx={2}
+                    fill={d.minutes >= dailyGoalMinutes ? 'var(--accent)' : 'var(--text-muted)'}
+                    opacity={isHover ? 1 : d.minutes > 0 ? 0.85 : 0.15}
+                  />
+                  {showLabel && (
+                    <text
+                      x={x + barW / 2}
+                      y={chartH - 8}
+                      textAnchor="middle"
+                      fontSize={10}
+                      fill="var(--text-muted)"
+                      className="mono"
+                    >
+                      {d.day}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        <div className="chart-tooltip mono">
+          {hoveredInfo
+            ? t(language, 'dayTooltip', {
+                date: hoveredInfo.date,
+                min: Math.round(hoveredInfo.minutes),
+                count: hoveredInfo.completedCount,
+              })
+            : ''}
+        </div>
+      </section>
+    </div>
+  );
+}

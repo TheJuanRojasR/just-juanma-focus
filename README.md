@@ -17,11 +17,11 @@ Aplicación web minimalista de **Pomodoro + To-Do diario + Estadísticas + Modo 
 
 ## Stack
 
-React 19 · TypeScript · Vite 6 · pnpm 11 · Vitest · ESLint · Prettier · GitHub Actions
+React 19 · TypeScript · Vite 6 · Node 26 LTS · pnpm 11 · Vitest · ESLint · Prettier · GitHub Actions
 
 ## Inicio rápido
 
-Requiere **Node.js 22.13+** y **pnpm 11+**.
+Requiere **Node.js 26 LTS+** (probado con `26.15.1`, ver `.nvmrc`) y **pnpm 11+**.
 
 ```bash
 pnpm install
@@ -57,6 +57,7 @@ pnpm preview
 ## Estructura
 
 ```text
+├─ .nvmrc                         # versión de Node LTS
 ├─ .github/workflows/deploy.yml   # CI + GitHub Pages
 ├─ public/                        # manifest, service worker, iconos
 ├─ src/
@@ -69,11 +70,10 @@ pnpm preview
 └─ vite.config.ts
 ```
 
-## Calidad y despliegue
+## Calidad
 
 - `68` tests unitarios cubren estado de tareas/sesiones, estadísticas, temporizador, almacenamiento, respaldos y frases.
 - El workflow ejecuta `lint`, `typecheck`, `test`, `format:check` y `build` antes de publicar en GitHub Pages.
-- Para publicar: sube el proyecto a `main`, activa **Settings → Pages → Source → GitHub Actions** y deja que `.github/workflows/deploy.yml` haga el resto.
 
 ## Notas
 

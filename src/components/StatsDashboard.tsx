@@ -551,6 +551,9 @@ export const StatsDashboard = memo(function StatsDashboard({
                 min: Math.round(d.minutes),
                 count: d.completedCount,
               });
+              const bandPad = Math.max(2, Math.min(4, barStep * 0.15));
+              const bandX = x - bandPad;
+              const bandW = barW + bandPad * 2;
 
               return (
                 <g
@@ -565,14 +568,27 @@ export const StatsDashboard = memo(function StatsDashboard({
                   onBlur={() => setHoveredDay(null)}
                   onClick={() => setHoveredDay(d.date)}
                 >
-                  <rect x={x} y={padTop} width={barW} height={plotH} fill="transparent" />
                   <rect
+                    className="bar-hover-bg"
+                    x={bandX}
+                    y={padTop}
+                    width={bandW}
+                    height={plotH}
+                    rx={4}
+                    fill={isHover ? 'var(--surface-elevated)' : 'transparent'}
+                  />
+                  <rect
+                    className="bar-fill"
                     x={x}
                     y={y}
                     width={barW}
                     height={Math.max(0, barH)}
                     rx={2}
-                    fill={d.minutes >= dailyGoalMinutes ? 'var(--accent)' : 'var(--text-muted)'}
+                    fill={
+                      d.minutes >= dailyGoalMinutes || isHover
+                        ? 'var(--accent)'
+                        : 'var(--text-muted)'
+                    }
                     opacity={isHover ? 1 : d.minutes > 0 ? 0.85 : 0.15}
                   />
                   {showLabel && (

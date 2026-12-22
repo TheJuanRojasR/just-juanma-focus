@@ -1,83 +1,25 @@
 # Just Juanma — Focus
 
-Aplicación web minimalista de **Pomodoro + To-Do diario + Estadísticas históricas + Modo Grabación / OBS**, construida con React, TypeScript y Vite. Diseñada con la identidad visual monocromática de **Just Juanma** (_Learning, Growing, Becoming_).
-
-> Sin backend, sin cuentas y sin telemetría: todos los datos viven en el navegador del usuario.
+Aplicación web minimalista de **Pomodoro + To-Do diario + Estadísticas + Modo Grabación / OBS**, construida con React, TypeScript y Vite. Sin backend, cuentas ni telemetría: los datos viven en el navegador.
 
 ## Características
 
-### Temporizador Pomodoro
+- **Pomodoro:** modos de enfoque, descanso corto y largo; duraciones configurables; descanso largo cada `N` bloques; auto-inicio opcional; atajos `Espacio` (iniciar/pausar) y `R` (reiniciar).
+- **Tiempo confiable:** temporizador basado en marcas de tiempo reales, con persistencia al recargar y **Screen Wake Lock** durante bloques de enfoque.
+- **Tiempo parcial:** al reiniciar con ≥ 1 min trabajado se puede guardar, descartar o seguir; al cambiar/completar una tarea se guarda el avance con opción de **Deshacer**. Los minutos parciales cuentan para la meta y las estadísticas.
+- **Tareas:** tarea activa, pomodoros estimados vs. completados, etiquetas personalizables, búsqueda, filtros, edición, **Nuevo día** y **Copiar resumen para YouTube**. El completado automático es reversible.
+- **Estadísticas:** histórico mensual con navegación limitada al historial real, heatmap, distribución por etiqueta, gráfico diario, rachas, tasa de finalización, probabilidad estimada de meta mensual, consistencia y proyección de hitos de 50 h.
+- **Historial editable:** tarjeta **Sesiones de hoy** para corregir minutos o eliminar sesiones; al borrar una sesión completada se ajusta el progreso de la tarea.
+- **Modo Grabación / OBS:** vista limpia con flip clock y frase motivacional; `?obs=1` habilita fondo transparente para OBS Browser Source. Salida con `Esc`.
+- **Datos y respaldo:** `localStorage` (`jj_focus_v1`, `jj_focus_timer_v1`), exportación/importación JSON validada con vista previa y confirmación, migración de respaldos anteriores y copia de seguridad si los datos locales se corrompen.
+- **PWA:** manifest, iconos instalables y service worker con caché offline en producción.
+- **Experiencia:** ES/EN, temas claro/oscuro, frases motivacionales bilingües de anime y libros, diseño responsive (móvil, tablet, escritorio y landscape), accesibilidad por teclado, `prefers-reduced-motion` y `ErrorBoundary`.
 
-- Modos de **enfoque**, **descanso corto** y **descanso largo**, con duraciones configurables.
-- Descanso largo automático cada `N` bloques, con opción de auto-inicio para enfoque y descansos.
-- Temporizador basado en marcas de tiempo reales para evitar desfases al cambiar de pestaña o suspender el equipo.
-- Persistencia del estado activo: al recargar se reanuda el bloque o se procesa si ya terminó.
-- Atajos de teclado: `Espacio` para iniciar/pausar y `R` para reiniciar.
-- Título de pestaña sincronizado con el tiempo restante y el modo actual.
-- Al reiniciar un bloque con **≥ 1 minuto** trabajado, la app pregunta si se guarda y cuenta, se descarta o se sigue trabajando.
-- **Screen Wake Lock**: mantiene la pantalla encendida durante un bloque de enfoque activo.
-- Sonido de finalización configurable, volumen y notificaciones del navegador opcionales.
+## Stack
 
-### Tareas y enfoque
+React 19 · TypeScript · Vite 6 · pnpm 11 · Vitest · ESLint · Prettier · GitHub Actions
 
-- Lista de tareas diaria con tarea activa, pomodoros estimados vs. completados y etiquetas personalizables.
-- Crear, editar, buscar, filtrar, completar y eliminar tareas.
-- Completado automático al alcanzar la estimación, siempre reversible: se puede desmarcar y seguir trabajando.
-- Si se completa la tarea activa o se cambia de tarea a mitad de un bloque, se guarda el tiempo parcial trabajado (con opción de **Deshacer**).
-- Botón **Nuevo día** para conservar pendientes y limpiar completadas.
-- **Copiar resumen para YouTube** con el resumen del día y estado de tareas.
-
-### Estadísticas e historial
-
-- Histórico mensual con navegación limitada al mes actual y al primer mes con actividad.
-- KPIs: horas del mes, rachas actual y mejor racha, tasa de finalización y franja horaria más productiva.
-- Probabilidad estimada de cumplir la meta mensual, consistencia, hitos de 50 horas y fecha estimada.
-- Calendario tipo _heatmap_, distribución por etiqueta y gráfico diario con línea de meta.
-- Los **minutos parciales** cuentan para la meta diaria, las estadísticas y las rachas.
-- Tarjeta **Sesiones de hoy** editable: permite corregir minutos o eliminar sesiones (si se elimina una sesión completada, se ajusta el progreso de la tarea).
-
-### Modo Grabación y OBS
-
-- Vista limpia con reloj mecánico (_flip clock_), tarea activa, frase motivacional y progreso del bloque.
-- URL con `?obs=1` para fondo transparente en **OBS Browser Source**.
-- Salida con `Esc` y controles de tema, pausa e inicio en la vista normal de grabación.
-
-### Datos y respaldo
-
-- Persistencia automática en `localStorage`:
-  - `jj_focus_v1`: estado de la aplicación (ajustes, tareas, etapas, etiquetas y sesiones).
-  - `jj_focus_timer_v1`: estado del temporizador activo.
-- **Exportar / Importar JSON** con validación de tamaño, versión, esquema, IDs duplicados y referencias.
-- Vista previa antes de importar: muestra tareas, sesiones, etiquetas y rango de fechas antes de reemplazar los datos actuales.
-- Migración compatible de respaldos de versiones anteriores.
-- Si los datos locales se corrompen, se conserva una copia de seguridad y se avisa al usuario.
-- Limpieza total de datos con confirmación.
-
-### Experiencia y accesibilidad
-
-- Bilingüe **ES / EN** y temas **Oscuro / Claro**, con favicon y `theme-color` adaptativos.
-- Frases motivacionales bilingües de anime y libros.
-- Diseño responsive para móvil, tablet, escritorio, pantallas bajas y modo landscape.
-- Modales con trampa de foco, cierre con `Esc`, etiquetas accesibles y estilos `:focus-visible`.
-- Compatibilidad con `prefers-reduced-motion`.
-- `ErrorBoundary` para mostrar una pantalla de recuperación ante errores inesperados.
-
-### PWA
-
-- `manifest.webmanifest` e iconos instalables.
-- Service worker en producción con caché del shell y de los assets para seguir usando la app sin conexión tras la primera carga.
-
-## Stack tecnológico
-
-- **React 19** + **TypeScript 5** + **Vite 6**
-- **lucide-react** para iconografía
-- CSS propio con variables para temas claro/oscuro
-- **pnpm** como gestor de paquetes
-- **Vitest** para tests unitarios
-- **ESLint** + **Prettier** + **typescript-eslint** para calidad y formato
-- **GitHub Actions** para CI y despliegue en GitHub Pages
-
-## Requisitos y ejecución local
+## Inicio rápido
 
 Requiere **Node.js 22.13+** y **pnpm 11+**.
 
@@ -86,87 +28,55 @@ pnpm install
 pnpm dev
 ```
 
-Abre la URL que muestre la terminal (por defecto `http://localhost:5173`).
-
-Para simular la versión de producción (incluye service worker):
+Para probar la build de producción (incluye service worker):
 
 ```bash
 pnpm build
 pnpm preview
 ```
 
-## Scripts disponibles
+## Scripts
 
-| Script              | Descripción                                |
-| ------------------- | ------------------------------------------ |
-| `pnpm dev`          | Servidor de desarrollo con HMR             |
-| `pnpm build`        | Typecheck + build de producción            |
-| `pnpm preview`      | Sirve la build de producción localmente    |
-| `pnpm test`         | Ejecuta la suite de tests con Vitest       |
-| `pnpm typecheck`    | Verifica tipos con TypeScript              |
-| `pnpm lint`         | Ejecuta ESLint                             |
-| `pnpm format`       | Formatea con Prettier                      |
-| `pnpm format:check` | Verifica el formato sin modificar archivos |
+| Comando             | Descripción                             |
+| ------------------- | --------------------------------------- |
+| `pnpm dev`          | Servidor de desarrollo con HMR          |
+| `pnpm build`        | Typecheck + build de producción         |
+| `pnpm preview`      | Sirve la build de producción            |
+| `pnpm test`         | Tests unitarios con Vitest              |
+| `pnpm typecheck`    | Verificación de tipos                   |
+| `pnpm lint`         | ESLint                                  |
+| `pnpm format`       | Formatea con Prettier                   |
+| `pnpm format:check` | Verifica formato sin modificar archivos |
 
-## Uso rápido
+## Uso
 
-### Atajos
+- **Atajos:** `Espacio` iniciar/pausar, `R` reiniciar, `Esc` cerrar drawer/modales o salir de grabación.
+- **OBS:** con fondo sólido usa **Modo Grabación**; con fondo transparente agrega un **Browser Source** apuntando a `https://TU_USUARIO.github.io/just-juanma-focus/?obs=1`.
+- **Respaldos:** desde **Ajustes → Datos** puedes exportar/importar JSON. La importación muestra un resumen antes de reemplazar los datos.
 
-- `Espacio`: iniciar / pausar.
-- `R`: reiniciar el bloque.
-- `Esc`: cerrar drawer de tareas, modales o salir de grabación.
-
-### OBS Studio
-
-- **Con fondo sólido:** entra a **Modo Grabación** y captura la ventana en OBS.
-- **Con fondo transparente:** agrega una fuente **Navegador (Browser Source)** apuntando a la URL con `?obs=1` (por ejemplo, `https://TU_USUARIO.github.io/just-juanma-focus/?obs=1`).
-
-### Respaldos
-
-- Exporta un respaldo JSON desde **Ajustes → Datos → Exportar respaldo**.
-- Al importar, la app valida el archivo y muestra una vista previa antes de confirmar el reemplazo de los datos.
-
-## Estructura del proyecto
+## Estructura
 
 ```text
-.
-├─ .github/workflows/deploy.yml   # CI + despliegue a GitHub Pages
-├─ public/
-│  ├─ manifest.webmanifest
-│  ├─ sw.js                       # Service worker offline
-│  └─ icon-*.png, favicon-*.png
+├─ .github/workflows/deploy.yml   # CI + GitHub Pages
+├─ public/                        # manifest, service worker, iconos
 ├─ src/
-│  ├─ App.tsx                     # Composición principal
-│  ├─ main.tsx                    # Entry point + registro del SW
-│  ├─ assets/fonts/               # Fuentes autoalojadas (WOFF2)
-│  ├─ components/                 # Timer, tareas, estadísticas, modales, OBS…
-│  ├─ data/quotes.ts              # Frases motivacionales ES/EN
+│  ├─ components/                 # timer, tareas, estadísticas, modales, OBS
 │  ├─ hooks/                      # usePomodoroTimer, useTaskActions, useDataActions…
-│  ├─ i18n/translations.ts        # Traducciones ES/EN
-│  ├─ types/                      # Tipos compartidos
-│  ├─ utils/                      # storage, stats, appState, timer, sound…
-│  └─ utils/__tests__/            # Tests unitarios (Vitest)
-├─ eslint.config.js
-├─ .prettierrc.json
-├─ pnpm-workspace.yaml        # allowBuilds para scripts de build (esbuild)
+│  ├─ utils/                      # storage, stats, appState, timer
+│  ├─ i18n/ · data/ · types/
+│  └─ utils/__tests__/            # tests Vitest
+├─ pnpm-workspace.yaml            # allowBuilds (esbuild)
 └─ vite.config.ts
 ```
 
-## Calidad y pruebas
+## Calidad y despliegue
 
-- `pnpm test`: **68 tests unitarios** cubriendo estado de tareas/sesiones, estadísticas, temporizador, almacenamiento/respaldo y frases.
-- `pnpm lint`, `pnpm typecheck` y `pnpm format:check` deben pasar antes de integrar cambios.
-- El workflow de GitHub Actions ejecuta `lint`, `typecheck`, `test`, `format:check` y `build` antes de desplegar.
-
-## Despliegue en GitHub Pages
-
-1. Crea un repositorio en GitHub (por ejemplo, `just-juanma-focus`).
-2. Sube el proyecto a la rama `main`.
-3. En GitHub, ve a **Settings → Pages → Build and deployment → Source** y selecciona **GitHub Actions**.
-4. El workflow `.github/workflows/deploy.yml` validará, compilará y publicará la app en `https://TU_USUARIO.github.io/just-juanma-focus/`.
+- `68` tests unitarios cubren estado de tareas/sesiones, estadísticas, temporizador, almacenamiento, respaldos y frases.
+- El workflow ejecuta `lint`, `typecheck`, `test`, `format:check` y `build` antes de publicar en GitHub Pages.
+- Para publicar: sube el proyecto a `main`, activa **Settings → Pages → Source → GitHub Actions** y deja que `.github/workflows/deploy.yml` haga el resto.
 
 ## Notas
 
-- Los datos se guardan únicamente en el `localStorage` del navegador usado; no se sincronizan entre dispositivos. Exporta respaldos periódicamente.
-- El service worker y la instalación PWA se activan en builds de producción (`pnpm build` / `pnpm preview`), no en desarrollo.
-- El tiempo del temporizador no se desfasa en pestañas en segundo plano, pero las notificaciones y el Screen Wake Lock dependen de los permisos y del soporte del navegador.
+- Los datos son locales del navegador; no se sincronizan entre dispositivos. Exporta respaldos periódicamente.
+- El service worker/PWA solo se activa en builds de producción; en desarrollo Vite/HMR funciona sin caché.
+- Notificaciones y Screen Wake Lock dependen de permisos y soporte del navegador.

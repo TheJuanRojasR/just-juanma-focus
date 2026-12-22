@@ -2241,13 +2241,22 @@ button.heat-cell {
   transform: scale(1.04);
 }
 
+.bar-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.bar-group:focus,
 .bar-group:focus-visible {
   outline: none;
 }
 
-.bar-group:focus-visible rect:nth-of-type(2) {
-  stroke: var(--accent);
-  stroke-width: 2;
+.bar-fill {
+  transition: fill 0.15s ease, opacity 0.15s ease;
+}
+
+.bar-hover-bg {
+  transition: fill 0.15s ease;
 }
 
 .month-current-btn {
@@ -3093,5 +3102,35 @@ button.heat-cell {
   .session-actions,
   .session-edit-row {
     margin-left: auto;
+  }
+}
+
+/* Keep the heatmap header height stable while hovering days */
+.card-header.heatmap-card-header {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.heatmap-card-header .card-title {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.heatmap-card-header .card-meta {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Prevent nowrap card headers from expanding grid/card widths on small screens */
+.card {
+  min-width: 0;
+}
+
+@media (max-width: 920px) {
+  .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

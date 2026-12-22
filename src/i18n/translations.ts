@@ -153,6 +153,9 @@ export const translations = {
     close: 'Cerrar',
     saveSettings: 'Guardar',
     discardSettingsConfirm: '¿Descartar los cambios sin guardar?',
+    errorTitle: 'Algo salió mal',
+    errorDescription: 'Ocurrió un error inesperado. Tus datos guardados siguen en este navegador.',
+    errorReload: 'Recargar',
     corruptStorageRecovered:
       'No se pudo leer tu respaldo local; se guardó una copia y se inició con datos nuevos.',
     storageSaveFailed: 'No se pudo guardar en este navegador (almacenamiento lleno o bloqueado).',
@@ -364,6 +367,9 @@ export const translations = {
     close: 'Close',
     saveSettings: 'Save',
     discardSettingsConfirm: 'Discard unsaved changes?',
+    errorTitle: 'Something went wrong',
+    errorDescription: 'An unexpected error happened. Your saved data is still in this browser.',
+    errorReload: 'Reload',
     corruptStorageRecovered:
       'Your local data could not be read; a copy was preserved and the app started fresh.',
     storageSaveFailed: 'Could not save in this browser (storage is full or blocked).',

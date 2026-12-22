@@ -160,12 +160,8 @@ export default function App() {
     };
   }, [state.settings.theme, state.settings.language, isObsMode]);
 
-  // Sync document title while running
+  // Keep the tab title in sync with the timer, whether running or paused.
   useEffect(() => {
-    if (!isRunning) {
-      document.title = 'Just Juanma — Focus';
-      return;
-    }
     const m = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
     const s = String(secondsLeft % 60).padStart(2, '0');
     const label =
@@ -175,7 +171,7 @@ export default function App() {
           ? t(lang, 'modeShortBreak')
           : t(lang, 'modeLongBreak');
     document.title = `${m}:${s} · ${label} — Just Juanma`;
-  }, [isRunning, secondsLeft, mode, lang]);
+  }, [secondsLeft, mode, lang]);
 
   // Exit recording mode when user exits fullscreen (e.g., via Esc)
   useEffect(() => {
@@ -221,8 +217,19 @@ export default function App() {
         setTasksOpen(false);
         return;
       }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (
+        target?.closest(
+          'button, a, [role="button"], [role="switch"], [role="tab"], [role="option"]'
+        )
+      ) {
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         toggleRun();

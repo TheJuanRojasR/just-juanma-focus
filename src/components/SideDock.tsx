@@ -78,7 +78,7 @@ export const SideDock = memo(function SideDock({
           title={t(language, 'toggleLanguage')}
           aria-label={t(language, 'toggleLanguage')}
         >
-          {language.toUpperCase()}
+          {language === 'es' ? 'EN' : 'ES'}
         </button>
 
         <button

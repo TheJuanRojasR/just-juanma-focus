@@ -2297,3 +2297,25 @@ button.heat-cell {
   opacity: 0.65;
   flex-shrink: 0;
 }
+
+.error-fallback {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.error-fallback h1 {
+  font-size: 1.4rem;
+}
+
+.error-fallback p {
+  max-width: 420px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

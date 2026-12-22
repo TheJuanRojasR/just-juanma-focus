@@ -165,6 +165,89 @@ describe('normalizeDayState', () => {
 });
 
 describe('recordFocusSession', () => {
+  it('increments the active task and only completes it after reaching the estimate', () => {
+    const task = makeTask();
+    let state = makeState({ tasks: [task], activeTaskId: task.id });
+
+    const firstEnd = localDate(22, 10, 50);
+    state = recordFocusSession(state, focusInput(firstEnd), firstEnd);
+    expect(state.sessions).toHaveLength(1);
+    expect(state.sessions[0]).toMatchObject({
+      status: 'completed',
+      taskId: task.id,
+      taskTitle: task.title,
+      categoryId: 'qa',
+      plannedMinutes: 50,
+      actualMinutes: 50,
+      hourOfDay: 10,
+      date: TODAY,
+    });
+    expect(state.tasks[0]).toMatchObject({
+      completedPomodoros: 1,
+      completed: false,
+      completedAt: null,
+    });
+    expect(state.activeTaskId).toBe(task.id);
+    expect(state.completedFocusBlocksToday).toBe(1);
+
+    const secondEnd = localDate(22, 11, 50);
+    state = recordFocusSession(state, focusInput(secondEnd), secondEnd);
+    expect(state.tasks[0]).toMatchObject({
+      completedPomodoros: 2,
+      completed: false,
+    });
+    expect(state.activeTaskId).toBe(task.id);
+    expect(state.completedFocusBlocksToday).toBe(2);
+
+    const thirdEnd = localDate(22, 12, 50);
+    state = recordFocusSession(state, focusInput(thirdEnd), thirdEnd);
+    expect(state.tasks[0]).toMatchObject({
+      completedPomodoros: 3,
+      completed: true,
+      completedAt: thirdEnd.toISOString(),
+    });
+    expect(state.activeTaskId).toBeNull();
+    expect(state.completedFocusBlocksToday).toBe(3);
+  });
+
+  it('does not increase completed pomodoros beyond the estimate', () => {
+    const task = makeTask({
+      estimatedPomodoros: 2,
+      completedPomodoros: 2,
+      completed: false,
+    });
+    const end = localDate(22, 10, 50);
+    const state = recordFocusSession(
+      makeState({ tasks: [task], activeTaskId: task.id }),
+      focusInput(end),
+      end
+    );
+    expect(state.tasks[0]).toMatchObject({
+      completedPomodoros: 2,
+      completed: true,
+      completedAt: end.toISOString(),
+    });
+    expect(state.activeTaskId).toBeNull();
+  });
+
+  it('leaves an already manually completed active task untouched', () => {
+    const completedAt = localDate(22, 9, 0).toISOString();
+    const task = makeTask({
+      completed: true,
+      completedPomodoros: 1,
+      completedAt,
+    });
+    const end = localDate(22, 10, 50);
+    const state = recordFocusSession(
+      makeState({ tasks: [task], activeTaskId: task.id }),
+      focusInput(end),
+      end
+    );
+    expect(state.tasks[0]).toBe(task);
+    expect(state.tasks[0].completedPomodoros).toBe(1);
+    expect(state.activeTaskId).toBe(task.id);
+  });
+
   it('records sessions without an active task', () => {
     const end = localDate(22, 10, 50);
     const state = recordFocusSession(makeState(), focusInput(end), end);

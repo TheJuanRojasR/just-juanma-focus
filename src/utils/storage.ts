@@ -1,14 +1,18 @@
-import type { AppSettings, AppState, Category, SessionRecord, Task } from '../types';
+import type {
+  AppSettings,
+  AppState,
+  BreakCountsToday,
+  Category,
+  SessionRecord,
+  Task,
+} from '../types';
+import { countCompletedBlocksOnDate, normalizeDayState } from './appState';
+import { getTodayStr } from './date';
+
+export { getTodayStr };
 
 export const STORAGE_KEY = 'jj_focus_v1';
-export const CURRENT_VERSION = 1;
-
-export function getTodayStr(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+export const CURRENT_VERSION = 2;
 
 export const DEFAULT_CATEGORIES: Category[] = [];
 
@@ -28,6 +32,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export function createInitialState(): AppState {
+  const today = getTodayStr();
   return {
     version: CURRENT_VERSION,
     settings: { ...DEFAULT_SETTINGS },
@@ -36,7 +41,8 @@ export function createInitialState(): AppState {
     sessions: [],
     activeTaskId: null,
     completedFocusBlocksToday: 0,
-    lastActiveDate: getTodayStr(),
+    lastActiveDate: today,
+    breakCountsToday: { date: today, shortBreak: 0, longBreak: 0 },
   };
 }
 
@@ -133,22 +139,22 @@ function validateSession(raw: unknown): raw is SessionRecord {
   );
 }
 
+function parseBreakCounts(raw: unknown, today: string): BreakCountsToday {
+  if (!isObject(raw)) return { date: today, shortBreak: 0, longBreak: 0 };
+  const date =
+    typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : today;
+  const shortBreak = isValidNumber(raw.shortBreak, 0, 100000) ? Math.round(raw.shortBreak) : 0;
+  const longBreak = isValidNumber(raw.longBreak, 0, 100000) ? Math.round(raw.longBreak) : 0;
+  return { date: typeof raw.date === 'string' && date === raw.date ? date : today, shortBreak, longBreak };
+}
+
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
     const parsed = validateAndParseBackup(raw);
     if (!parsed.ok) return createInitialState();
-
-    const today = getTodayStr();
-    const state = parsed.state;
-    if (state.lastActiveDate !== today) {
-      state.lastActiveDate = today;
-      state.completedFocusBlocksToday = state.sessions.filter(
-        (s) => s.date === today && s.status === 'completed'
-      ).length;
-    }
-    return state;
+    return normalizeDayState(parsed.state, getTodayStr());
   } catch {
     return createInitialState();
   }
@@ -235,22 +241,20 @@ export function validateAndParseBackup(
       : null;
 
   const today = getTodayStr();
-  const completedFocusBlocksToday =
-    typeof parsed.completedFocusBlocksToday === 'number' && parsed.lastActiveDate === today
-      ? Math.max(0, Math.round(parsed.completedFocusBlocksToday))
-      : sessions.filter((s) => s.date === today && s.status === 'completed').length;
+  const state: AppState = {
+    version: CURRENT_VERSION,
+    settings,
+    categories,
+    tasks,
+    sessions,
+    activeTaskId,
+    completedFocusBlocksToday: countCompletedBlocksOnDate(sessions, today),
+    lastActiveDate: typeof parsed.lastActiveDate === 'string' ? parsed.lastActiveDate : today,
+    breakCountsToday: parseBreakCounts(parsed.breakCountsToday, today),
+  };
 
   return {
     ok: true,
-    state: {
-      version: CURRENT_VERSION,
-      settings,
-      categories,
-      tasks,
-      sessions,
-      activeTaskId,
-      completedFocusBlocksToday,
-      lastActiveDate: typeof parsed.lastActiveDate === 'string' ? parsed.lastActiveDate : today,
-    },
+    state: normalizeDayState(state, today),
   };
 }

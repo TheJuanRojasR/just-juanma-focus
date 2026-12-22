@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppSettings, AppState, SessionRecord, TimerMode, TimerState } from './types';
+import type { AppSettings, AppState, TimerMode, TimerState } from './types';
 import { t } from './i18n/translations';
 import {
   createInitialState,
@@ -9,6 +9,7 @@ import {
   saveState,
   validateAndParseBackup,
 } from './utils/storage';
+import { normalizeDayState, recordBreakCompletion, recordFocusSession } from './utils/appState';
 import {
   createIdleTimer,
   getModeDurationSeconds,
@@ -32,12 +33,63 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function useTodayStr(): string {
+  const [today, setToday] = useState(() => getTodayStr());
+
+  useEffect(() => {
+    let timeoutId: number | undefined;
+
+    const refresh = () => {
+      const next = getTodayStr();
+      setToday((prev) => (prev === next ? prev : next));
+    };
+
+    const scheduleMidnightRefresh = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        0,
+        50
+      );
+      timeoutId = window.setTimeout(
+        () => {
+          refresh();
+          scheduleMidnightRefresh();
+        },
+        Math.max(1000, nextMidnight.getTime() - now.getTime())
+      );
+    };
+
+    refresh();
+    scheduleMidnightRefresh();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  return today;
+}
+
 export default function App() {
   const isObsMode = useMemo(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('obs') === '1';
   }, []);
 
+  const todayStr = useTodayStr();
   const [state, setState] = useState<AppState>(() => loadState());
   const stateRef = useRef(state);
   useEffect(() => {
@@ -66,7 +118,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'focus' | 'stats'>('focus');
   const [isRecording, setIsRecording] = useState(isObsMode);
   const [tasksOpen, setTasksOpen] = useState(false);
-  const [breakCountsToday, setBreakCountsToday] = useState({ shortBreak: 0, longBreak: 0 });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
@@ -97,6 +148,11 @@ export default function App() {
   const completedEndsAtRef = useRef<number | null>(null);
 
   const lang = state.settings.language;
+
+  // Keep daily counters in sync when the local date changes, even if the app sits idle.
+  useEffect(() => {
+    setState((prev) => normalizeDayState(prev, todayStr));
+  }, [todayStr]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -189,35 +245,21 @@ export default function App() {
       const startedAt = snapshot.sessionStartedAt
         ? new Date(snapshot.sessionStartedAt)
         : new Date(nowMs - elapsedSeconds * 1000);
-      const plannedMinutes = Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60));
-      const actualMinutes = Math.max(1, Math.floor(elapsedSeconds / 60));
-      const dateStr = getTodayStr(endedAt);
-
-      setState((prev) => {
-        const activeTask = prev.tasks.find((task) => task.id === prev.activeTaskId) ?? null;
-        const record: SessionRecord = {
+      const updated = recordFocusSession(
+        stateRef.current,
+        {
           id: makeId('sess'),
-          date: dateStr,
-          startedAt: startedAt.toISOString(),
-          endedAt: endedAt.toISOString(),
-          hourOfDay: startedAt.getHours(),
-          plannedMinutes,
-          actualMinutes,
+          startedAt,
+          endedAt,
+          plannedMinutes: Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60)),
+          actualMinutes: Math.max(1, Math.floor(elapsedSeconds / 60)),
           status: 'cancelled',
-          taskId: activeTask?.id ?? null,
-          taskTitle: activeTask?.title ?? null,
-          categoryId: activeTask?.categoryId || null,
-        };
-        const isNewDay = prev.lastActiveDate !== dateStr;
-        const prevBlocks = isNewDay ? 0 : prev.completedFocusBlocksToday;
-        return {
-          ...prev,
-          sessions: [...prev.sessions, record],
-          completedFocusBlocksToday: prevBlocks,
-          lastActiveDate: dateStr,
-        };
-      });
-      showToast(t(stateRef.current.settings.language, 'sessionCancelledNote'));
+        },
+        endedAt
+      );
+      stateRef.current = updated;
+      setState(updated);
+      showToast(t(updated.settings.language, 'sessionCancelledNote'));
     },
     [showToast]
   );
@@ -229,7 +271,10 @@ export default function App() {
       const completedMode = snapshot.mode;
 
       if (settings.soundEnabled) {
-        playChime(completedMode === 'focus' ? 'focusEnd' : 'breakEnd', settings.soundVolume);
+        playChime(
+          completedMode === 'focus' ? 'focusEnd' : 'breakEnd',
+          settings.soundVolume
+        );
       }
 
       if (
@@ -271,62 +316,31 @@ export default function App() {
         const startedAt = snapshot.sessionStartedAt
           ? new Date(snapshot.sessionStartedAt)
           : new Date(endedAt.getTime() - snapshot.phaseDurationSeconds * 1000);
-        const dateStr = getTodayStr(endedAt);
-
-        setState((prev) => {
-          const activeTask = prev.tasks.find((task) => task.id === prev.activeTaskId) ?? null;
-          const record: SessionRecord = {
+        const updated = recordFocusSession(
+          current,
+          {
             id: makeId('sess'),
-            date: dateStr,
-            startedAt: startedAt.toISOString(),
-            endedAt: endedAt.toISOString(),
-            hourOfDay: startedAt.getHours(),
+            startedAt,
+            endedAt,
             plannedMinutes,
-            actualMinutes: Math.max(1, Math.round(plannedMinutes)),
+            actualMinutes: plannedMinutes,
             status: 'completed',
-            taskId: activeTask?.id ?? null,
-            taskTitle: activeTask?.title ?? null,
-            categoryId: activeTask?.categoryId || null,
-          };
-
-          const isNewDay = prev.lastActiveDate !== dateStr;
-          const prevBlocks = isNewDay ? 0 : prev.completedFocusBlocksToday;
-          const nextBlocks = prevBlocks + 1;
-
-          const nextTasks = activeTask
-            ? prev.tasks.map((task) =>
-                task.id === activeTask.id
-                  ? {
-                      ...task,
-                      completedPomodoros: task.completedPomodoros + 1,
-                      completed: true,
-                      completedAt: endedAt.toISOString(),
-                    }
-                  : task
-              )
-            : prev.tasks;
-
-          return {
-            ...prev,
-            tasks: nextTasks,
-            sessions: [...prev.sessions, record],
-            completedFocusBlocksToday: nextBlocks,
-            lastActiveDate: dateStr,
-          };
-        });
-
+          },
+          new Date()
+        );
+        stateRef.current = updated;
+        setState(updated);
         showToast(t(settings.language, 'sessionCompletedNote'));
 
-        const nextCompletedCount = stateRef.current.completedFocusBlocksToday + 1;
+        const interval = Math.max(1, updated.settings.longBreakInterval);
         const shouldLongBreak =
-          nextCompletedCount > 0 &&
-          nextCompletedCount % Math.max(1, settings.longBreakInterval) === 0;
+          updated.completedFocusBlocksToday > 0 &&
+          updated.completedFocusBlocksToday % interval === 0;
         startNextPhase(shouldLongBreak ? 'longBreak' : 'shortBreak', settings.autoStartBreaks);
       } else {
-        setBreakCountsToday((prev) => ({
-          ...prev,
-          [completedMode]: prev[completedMode] + 1,
-        }));
+        const updated = recordBreakCompletion(current, completedMode, new Date());
+        stateRef.current = updated;
+        setState(updated);
         startNextPhase('focus', settings.autoStartFocus);
       }
     },
@@ -682,7 +696,6 @@ export default function App() {
   }
 
   // Computed metrics for today
-  const todayStr = getTodayStr();
   const todaySessions = useMemo(
     () => state.sessions.filter((s) => s.date === todayStr && s.status === 'completed'),
     [state.sessions, todayStr]
@@ -692,7 +705,11 @@ export default function App() {
     [todaySessions]
   );
   const blockNumber =
-    (state.completedFocusBlocksToday % Math.max(1, state.settings.longBreakInterval)) + 1;
+    (todaySessions.length % Math.max(1, state.settings.longBreakInterval)) + 1;
+  const breakCounts =
+    state.breakCountsToday.date === todayStr
+      ? state.breakCountsToday
+      : { date: todayStr, shortBreak: 0, longBreak: 0 };
   const activeTask = useMemo(
     () => state.tasks.find((task) => task.id === state.activeTaskId) ?? null,
     [state.tasks, state.activeTaskId]
@@ -773,8 +790,8 @@ export default function App() {
             quote={currentQuote}
             modeCounts={{
               focus: todaySessions.length,
-              shortBreak: breakCountsToday.shortBreak,
-              longBreak: breakCountsToday.longBreak,
+              shortBreak: breakCounts.shortBreak,
+              longBreak: breakCounts.longBreak,
             }}
             onModeChange={handleModeChange}
           />

@@ -4,6 +4,12 @@ export type Language = 'es' | 'en';
 export type SessionStatus = 'completed' | 'cancelled';
 export type ProductiveSlot = 'morning' | 'afternoon' | 'night';
 
+export interface BreakCountsToday {
+  date: string; // YYYY-MM-DD (local time)
+  shortBreak: number;
+  longBreak: number;
+}
+
 export interface TimerState {
   mode: TimerMode;
   secondsLeft: number;
@@ -68,4 +74,5 @@ export interface AppState {
   activeTaskId: string | null;
   completedFocusBlocksToday: number;
   lastActiveDate: string; // YYYY-MM-DD
+  breakCountsToday: BreakCountsToday;
 }

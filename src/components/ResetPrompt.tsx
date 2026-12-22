@@ -87,7 +87,7 @@ export const ResetPrompt = memo(function ResetPrompt({
           </h2>
           <p className="reset-modal-description">{t(language, 'resetPromptDescription')}</p>
           <div className="reset-modal-actions">
-            <button type="button" className="btn-small" onClick={onSave}>
+            <button type="button" className="btn-small reset-save-btn" onClick={onSave}>
               {t(language, 'resetSaveAndCount')}
             </button>
             <button type="button" className="btn-small outline" onClick={onDiscard}>

@@ -66,18 +66,26 @@ export function PomodoroTimer({
               : tabMode === 'shortBreak'
                 ? t(language, 'modeShortBreak')
                 : t(language, 'modeLongBreak');
+          const shortLabel =
+            tabMode === 'focus'
+              ? t(language, 'focusShort')
+              : tabMode === 'shortBreak'
+                ? t(language, 'shortBreakShort')
+                : t(language, 'longBreakShort');
           return (
             <button
               key={tabMode}
               type="button"
               role="tab"
               aria-selected={isActive}
+              aria-label={label}
               disabled={isBlocked}
               className={`mode-tab-inline ${isActive ? 'active' : ''}`}
               title={isBlocked ? t(language, 'pauseBeforeModeChange') : undefined}
               onClick={() => onModeChange(tabMode)}
             >
-              <span>{label}</span>
+              <span className="mode-tab-label-full">{label}</span>
+              <span className="mode-tab-label-short">{shortLabel}</span>
               <span className="mode-count mono">{modeCounts[tabMode]}</span>
             </button>
           );

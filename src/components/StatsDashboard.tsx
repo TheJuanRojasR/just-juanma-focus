@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Flame, Target, TrendingUp } from 'lucide-react';
 import type { Category, Language, SessionRecord } from '../types';
 import { t, translations } from '../i18n/translations';
@@ -32,6 +32,22 @@ export const StatsDashboard = memo(function StatsDashboard({
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+  const chartWrapRef = useRef<HTMLDivElement | null>(null);
+  const [chartWidth, setChartWidth] = useState(680);
+
+  useEffect(() => {
+    const el = chartWrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.max(260, Math.min(680, Math.floor(el.clientWidth)));
+      setChartWidth((prev) => (prev === next ? prev : next));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const isCurrentMonth = selectedYear === now.getFullYear() && selectedMonth === now.getMonth();
   const isFutureMonth =
     selectedYear > now.getFullYear() ||
@@ -135,9 +151,9 @@ export const StatsDashboard = memo(function StatsDashboard({
   const monthName = translations[language].months[selectedMonth];
   const weekdays = translations[language].weekdaysShort;
 
-  // Bar chart layout constants
-  const chartW = 680;
-  const chartH = 190;
+  // Responsive bar chart dimensions
+  const chartW = chartWidth;
+  const chartH = chartWidth < 420 ? 170 : 190;
   const padLeft = 36;
   const padBottom = 26;
   const padTop = 14;
@@ -145,7 +161,7 @@ export const StatsDashboard = memo(function StatsDashboard({
   const plotH = chartH - padTop - padBottom;
   const goalY = padTop + plotH * (1 - dailyGoalMinutes / maxMinutes);
   const barStep = plotW / dayAggs.length;
-  const barW = Math.max(6, barStep * 0.68);
+  const barW = Math.max(3, barStep * 0.68);
 
   return (
     <div className="stats-stack">
@@ -427,7 +443,7 @@ export const StatsDashboard = memo(function StatsDashboard({
           </span>
         </div>
 
-        <div className="bar-chart-wrap">
+        <div className="bar-chart-wrap" ref={chartWrapRef}>
           <svg
             className="bar-chart-svg"
             viewBox={`0 0 ${chartW} ${chartH}`}
@@ -479,7 +495,10 @@ export const StatsDashboard = memo(function StatsDashboard({
               const x = padLeft + i * barStep + (barStep - barW) / 2;
               const y = padTop + plotH - barH;
               const isHover = hoveredDay === d.date;
-              const showLabel = d.day === 1 || d.day % 5 === 0 || d.day === dayAggs.length;
+              const showLabel =
+                d.day === 1 ||
+                d.day % 5 === 0 ||
+                (d.day === dayAggs.length && d.day % 5 !== 0 && barStep >= 12);
               const label = t(language, 'dayTooltip', {
                 date: d.date,
                 min: Math.round(d.minutes),

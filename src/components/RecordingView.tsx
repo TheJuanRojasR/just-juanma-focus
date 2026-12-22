@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Moon, Pause, Play, Sun, X } from 'lucide-react';
 import type { AppSettings, Language, Task, ThemeMode, TimerMode } from '../types';
 import { t } from '../i18n/translations';
@@ -48,6 +49,18 @@ export function RecordingView({
   const ss = String(safe % 60).padStart(2, '0');
 
   const activeTask = tasks.find((task) => task.id === activeTaskId) ?? null;
+
+  useEffect(() => {
+    if (isObsMode) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onExit();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isObsMode, onExit]);
   const elapsedPct =
     totalSeconds > 0 ? Math.max(0, Math.min(100, ((totalSeconds - secondsLeft) / totalSeconds) * 100)) : 0;
 
@@ -75,7 +88,13 @@ export function RecordingView({
             {isRunning ? <Pause size={14} /> : <Play size={14} />}
             <span>{isRunning ? t(language, 'pause') : t(language, 'start')}</span>
           </button>
-          <button type="button" className="icon-btn" onClick={onExit}>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onExit}
+            aria-keyshortcuts="Escape"
+            title={`${t(language, 'exitRecording')} (Esc)`}
+          >
             <X size={14} />
             <span>{t(language, 'exitRecording')}</span>
           </button>

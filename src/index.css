@@ -1462,7 +1462,7 @@ button:disabled {
   position: fixed;
   top: 16px;
   right: 16px;
-  opacity: 0.3;
+  opacity: 0.85;
   transition: opacity 0.2s ease;
   display: flex;
   gap: 8px;
@@ -1481,7 +1481,8 @@ button:disabled {
   color: var(--rec-ctrl-hover-text);
 }
 
-.rec-exit-hover:hover {
+.rec-exit-hover:hover,
+.rec-exit-hover:focus-within {
   opacity: 1;
 }
 

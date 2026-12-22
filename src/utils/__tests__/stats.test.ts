@@ -13,6 +13,7 @@ import {
   formatMinutesHuman,
   getDaysInMonth,
   getMonthSessions,
+  getEarliestSessionMonth,
   getRecentDailyAverage,
   calculateFinishAt,
 } from '../stats';
@@ -317,5 +318,21 @@ describe('calculateFinishAt', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 22, 10, 0, 0));
     expect(calculateFinishAt([pendingTask(2)], settings, 'shortBreak', 600, 0)).toBe('12:00');
+  });
+});
+
+describe('getEarliestSessionMonth', () => {
+  it('returns null when there are no sessions', () => {
+    expect(getEarliestSessionMonth([])).toBeNull();
+  });
+
+  it('returns the earliest month key across completed and cancelled sessions', () => {
+    const sessions = [
+      makeSession({ id: 'a', date: '2026-12-22' }),
+      makeSession({ id: 'b', date: '2026-08-05', status: 'cancelled' }),
+      makeSession({ id: 'c', date: '2026-11-01' }),
+      makeSession({ id: 'bad', date: 'not-a-date' }),
+    ];
+    expect(getEarliestSessionMonth(sessions)).toBe('2026-08');
   });
 });

@@ -13,6 +13,7 @@ export const translations = {
     previousMonth: 'Mes anterior',
     nextMonth: 'Mes siguiente',
     currentMonth: 'Mes actual',
+    noEarlierHistory: 'No hay historial anterior',
 
     // Timer
     modeFocus: 'Enfoque',
@@ -228,6 +229,7 @@ export const translations = {
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
     currentMonth: 'Current month',
+    noEarlierHistory: 'No earlier history',
 
     // Timer
     modeFocus: 'Focus',

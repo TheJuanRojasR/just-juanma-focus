@@ -11,6 +11,7 @@ import {
   calculateMonthlyGoalProbability,
   calculateProductiveSlot,
   calculateStreaks,
+  getEarliestSessionMonth,
   getMonthSessions,
 } from '../utils/stats';
 
@@ -35,6 +36,9 @@ export const StatsDashboard = memo(function StatsDashboard({
   const isFutureMonth =
     selectedYear > now.getFullYear() ||
     (selectedYear === now.getFullYear() && selectedMonth > now.getMonth());
+  const earliestSessionMonth = useMemo(() => getEarliestSessionMonth(sessions), [sessions]);
+  const selectedMonthKey = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
+  const canGoPrevious = earliestSessionMonth !== null && selectedMonthKey > earliestSessionMonth;
 
   function shiftMonth(delta: number) {
     const d = new Date(selectedYear, selectedMonth + delta, 1);
@@ -42,6 +46,10 @@ export const StatsDashboard = memo(function StatsDashboard({
       d.getFullYear() > now.getFullYear() ||
       (d.getFullYear() === now.getFullYear() && d.getMonth() > now.getMonth());
     if (nextIsFuture) return;
+    const nextMonthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (delta < 0 && (earliestSessionMonth === null || nextMonthKey < earliestSessionMonth)) {
+      return;
+    }
     setSelectedYear(d.getFullYear());
     setSelectedMonth(d.getMonth());
     setHoveredDay(null);
@@ -162,7 +170,8 @@ export const StatsDashboard = memo(function StatsDashboard({
               className="task-icon-btn"
               onClick={() => shiftMonth(-1)}
               aria-label={t(language, 'previousMonth')}
-              title={t(language, 'previousMonth')}
+              title={canGoPrevious ? t(language, 'previousMonth') : t(language, 'noEarlierHistory')}
+              disabled={!canGoPrevious}
             >
               <ChevronLeft size={18} />
             </button>

@@ -93,6 +93,16 @@ export function getMonthSessions(
   return sessions.filter((s) => s.date.startsWith(prefix));
 }
 
+export function getEarliestSessionMonth(sessions: SessionRecord[]): string | null {
+  let earliest: string | null = null;
+  for (const session of sessions) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(session.date)) continue;
+    const monthKey = session.date.slice(0, 7);
+    if (!earliest || monthKey < earliest) earliest = monthKey;
+  }
+  return earliest;
+}
+
 export function aggregateByDay(
   sessions: SessionRecord[],
   year: number,

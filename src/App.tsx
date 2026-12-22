@@ -606,7 +606,11 @@ export default function App() {
   function handleSaveSettings(next: AppSettings) {
     setState((prev) => ({ ...prev, settings: next }));
     setTimer((prev) => {
-      if (prev.isRunning) return prev;
+      const isActive =
+        prev.isRunning ||
+        prev.secondsLeft < prev.phaseDurationSeconds ||
+        prev.sessionStartedAt !== null;
+      if (isActive) return prev;
       const duration = getModeDurationSeconds(prev.mode, next);
       if (prev.secondsLeft === duration && prev.phaseDurationSeconds === duration) {
         return prev;

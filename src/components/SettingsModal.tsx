@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Trash2, Upload, Volume2, X } from 'lucide-react';
 import type { AppSettings, Language } from '../types';
 import { t } from '../i18n/translations';
@@ -32,6 +32,12 @@ export function SettingsModal({
   const [draft, setDraft] = useState<AppSettings>({ ...settings });
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Keep the draft in sync when data operations replace settings from outside
+  // (backup import, clear all) so a later save cannot overwrite imported values.
+  useEffect(() => {
+    setDraft({ ...settings });
+  }, [settings]);
 
   function handleSave() {
     onSaveSettings({

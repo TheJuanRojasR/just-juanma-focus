@@ -5,10 +5,10 @@ Aplicación web minimalista de **Pomodoro + To-Do diario + Estadísticas histór
 ## Características principales
 
 - **Motor Pomodoro inteligente:** presets rápidos (`50/10`, `25/5`), tiempos personalizables, descanso largo automático cada `N` bloques, auto-inicio opcional, atajos de teclado (`Espacio` para iniciar/pausar, `R` para reiniciar) y contador visible en la pestaña del navegador.
-- **To-Do diario conectado al temporizador:** tarea activa, pomodoros estimados vs. completados (`1/3`), etiquetas personalizables (los datos demo crean `Inglés`, `QA`, `Proyecto` y `Personal`), edición en línea, botón de **Nuevo día** y **Copiar resumen para YouTube**.
+- **To-Do diario conectado al temporizador:** tarea activa, pomodoros estimados vs. completados (`1/3`), etiquetas personalizables, edición en línea, botón de **Nuevo día** y **Copiar resumen para YouTube**.
 - **Estadísticas históricas y probabilidades:** selector de mes, calendario _heatmap_ estilo GitHub, gráfico de barras diario con línea de meta diaria, distribución por categoría, racha actual/mejor racha, tasa de finalización, franja horaria más productiva, **probabilidad de cumplir la meta mensual** y proyección de próximo hito de 50 horas.
 - **Modo Grabación y OBS:** vista limpia sin distracciones desde el botón **Modo Grabación** o abriendo la URL con `?obs=1` para fondo transparente en OBS Browser Source.
-- **Persistencia local + Respaldo JSON:** todo se guarda automáticamente en `localStorage` (`jj_focus_v1`), con **Exportar / Importar JSON** validado, carga de **2 meses de datos demo** para pruebas QA y limpieza total con confirmación.
+- **Persistencia local + Respaldo JSON:** todo se guarda automáticamente en `localStorage` (`jj_focus_v1`), con **Exportar / Importar JSON** validado y limpieza total con confirmación.
 - **Bilingüe y adaptable:** cambio instantáneo entre **ES / EN** y tema **Oscuro / Claro**.
 
 ## Ejecutar en local

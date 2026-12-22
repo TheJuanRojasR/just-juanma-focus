@@ -3,7 +3,7 @@ import { Download, Trash2, Upload, Volume2, X } from 'lucide-react';
 import type { AppSettings, Language } from '../types';
 import { t } from '../i18n/translations';
 import { playChime } from '../utils/sound';
-import type { BackupParseError } from '../utils/storage';
+import { MAX_BACKUP_LENGTH, type BackupParseError } from '../utils/storage';
 import { NumberInput } from './NumberInput';
 
 type SettingsTab = 'timer' | 'audio' | 'data';
@@ -17,7 +17,6 @@ interface SettingsModalProps {
   onImportBackup: (
     jsonText: string
   ) => { ok: true; sessions: number; tasks: number } | { ok: false; error: BackupParseError };
-  onLoadDemo: () => void;
   onClearAll: () => void;
 }
 
@@ -28,7 +27,6 @@ export const SettingsModal = memo(function SettingsModal({
   onSaveSettings,
   onExportBackup,
   onImportBackup,
-  onLoadDemo,
   onClearAll,
 }: SettingsModalProps) {
   const [tab, setTab] = useState<SettingsTab>('timer');
@@ -141,6 +139,11 @@ export const SettingsModal = memo(function SettingsModal({
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BACKUP_LENGTH) {
+      setStatusMsg(t(language, 'importErrorTooLarge'));
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === 'string' ? reader.result : '';
@@ -382,23 +385,7 @@ export const SettingsModal = memo(function SettingsModal({
                     onChange={handleFileChange}
                   />
                 </div>
-              </div>
-
-              <div className="settings-box">
-                <h4>{t(language, 'qaToolsTitle')}</h4>
-                <p>{t(language, 'qaToolsDesc')}</p>
-                <div className="btn-row">
-                  <button
-                    type="button"
-                    className="btn-small outline"
-                    onClick={() => {
-                      if (!window.confirm(t(language, 'loadDemoConfirm'))) return;
-                      onLoadDemo();
-                      setStatusMsg(t(language, 'demoLoaded'));
-                    }}
-                  >
-                    <span>{t(language, 'loadDemoData')}</span>
-                  </button>
+                <div className="settings-danger-row">
                   <button
                     type="button"
                     className="btn-small outline"

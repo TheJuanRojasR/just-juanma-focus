@@ -2973,3 +2973,11 @@ button.heat-cell {
     gap: 8px;
   }
 }
+
+.settings-danger-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}

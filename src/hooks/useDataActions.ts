@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 import type { AppSettings, AppState, ToastOptions } from '../types';
 import { t } from '../i18n/translations';
 import { createInitialState, exportBackup, validateAndParseBackup } from '../utils/storage';
-import { generateDemoData, mergeDemoData } from '../utils/demoData';
 import { makeId } from '../utils/id';
 
 interface UseDataActionsOptions {
@@ -77,13 +76,6 @@ export function useDataActions({
     [commitState, resetTimerToIdle]
   );
 
-  const loadDemo = useCallback(() => {
-    const demo = generateDemoData();
-    const updated = mergeDemoData(stateRef.current, demo);
-    commitState(updated);
-    resetTimerToIdle(updated.settings);
-  }, [stateRef, commitState, resetTimerToIdle]);
-
   const clearAll = useCallback(() => {
     const previous = stateRef.current;
     const fresh = createInitialState();
@@ -124,7 +116,6 @@ export function useDataActions({
     deleteCategory,
     exportBackupData,
     importBackup,
-    loadDemo,
     clearAll,
     toggleTheme,
     toggleLanguage,

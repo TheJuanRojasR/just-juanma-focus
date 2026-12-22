@@ -95,7 +95,6 @@ export default function App() {
     deleteCategory,
     exportBackupData,
     importBackup,
-    loadDemo,
     clearAll,
     toggleTheme,
     toggleLanguage,
@@ -418,7 +417,6 @@ export default function App() {
           onSaveSettings={saveSettings}
           onExportBackup={exportBackupData}
           onImportBackup={importBackup}
-          onLoadDemo={loadDemo}
           onClearAll={clearAll}
         />
       )}

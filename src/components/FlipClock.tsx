@@ -5,10 +5,13 @@ interface FlipUnitProps {
   compact?: boolean;
 }
 
+const FLIP_ANIMATION_MS = 600;
+
 function FlipUnit({ value, compact }: FlipUnitProps) {
   const [current, setCurrent] = useState(value);
   const [previous, setPrevious] = useState(value);
   const [flipKey, setFlipKey] = useState(0);
+  const [isFlipping, setIsFlipping] = useState(false);
   const prevRef = useRef(value);
 
   useEffect(() => {
@@ -16,22 +19,26 @@ function FlipUnit({ value, compact }: FlipUnitProps) {
       setPrevious(prevRef.current);
       setCurrent(value);
       setFlipKey((k) => k + 1);
+      setIsFlipping(true);
       prevRef.current = value;
     }
   }, [value]);
 
-  const isFlipping = flipKey > 0 && previous !== current;
+  useEffect(() => {
+    if (!isFlipping) return;
+    const id = window.setTimeout(() => setIsFlipping(false), FLIP_ANIMATION_MS);
+    return () => window.clearTimeout(id);
+  }, [isFlipping, flipKey]);
 
   return (
     <div className={`flip-card ${compact ? 'compact' : ''}`} aria-hidden="true">
-      {/* Static upper half: new digit */}
+      {/* Static halves: new digit (also what reduced-motion users see) */}
       <div className="flip-half flip-top">
         <span className="flip-digit">{current}</span>
       </div>
 
-      {/* Static lower half: old digit while flipping, new digit when settled */}
       <div className="flip-half flip-bottom">
-        <span className="flip-digit">{isFlipping ? previous : current}</span>
+        <span className="flip-digit">{current}</span>
       </div>
 
       {/* Animated mechanical flaps */}

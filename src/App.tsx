@@ -167,9 +167,10 @@ export default function App() {
     saveState(state);
   }, [state]);
 
-  // Apply theme, dynamic favicon, and OBS transparency on document
+  // Apply theme, language, dynamic favicon, and OBS transparency on document
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.settings.theme);
+    document.documentElement.lang = state.settings.language;
     document.body.classList.toggle('obs-transparent', isObsMode);
     const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (favicon) {
@@ -178,7 +179,7 @@ export default function App() {
     return () => {
       document.body.classList.remove('obs-transparent');
     };
-  }, [state.settings.theme, isObsMode]);
+  }, [state.settings.theme, state.settings.language, isObsMode]);
 
   // Sync document title while running
   useEffect(() => {
@@ -847,7 +848,9 @@ export default function App() {
         />
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      <div className="toast" role="status" aria-live="polite">
+        {toast}
+      </div>
     </div>
   );
 }

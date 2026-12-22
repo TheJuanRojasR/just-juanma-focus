@@ -144,6 +144,7 @@ export function TodoList({
         className={`tasks-drawer ${isOpen ? 'open' : ''}`}
         aria-label={t(language, 'todoTitle')}
         aria-hidden={!isOpen}
+        inert={!isOpen}
       >
         <div className="drawer-header">
           <div className="drawer-header-left">

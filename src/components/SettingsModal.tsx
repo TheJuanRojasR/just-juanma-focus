@@ -1,9 +1,9 @@
 import { memo, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Download, Trash2, Upload, Volume2, X } from 'lucide-react';
+import { Check, Download, Trash2, Upload, Volume2, X } from 'lucide-react';
 import type { AppSettings, Language } from '../types';
 import { t } from '../i18n/translations';
 import { playChime } from '../utils/sound';
-import { MAX_BACKUP_LENGTH, type BackupParseError } from '../utils/storage';
+import { MAX_BACKUP_LENGTH, validateAndParseBackup, type BackupParseError } from '../utils/storage';
 import { NumberInput } from './NumberInput';
 
 type SettingsTab = 'timer' | 'audio' | 'data';
@@ -32,6 +32,14 @@ export const SettingsModal = memo(function SettingsModal({
   const [tab, setTab] = useState<SettingsTab>('timer');
   const [draft, setDraft] = useState<AppSettings>({ ...settings });
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    jsonText: string;
+    tasks: number;
+    sessions: number;
+    categories: number;
+    firstDate: string | null;
+    lastDate: string | null;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -136,9 +144,17 @@ export const SettingsModal = memo(function SettingsModal({
     }
   }
 
+  function importErrorKey(error: BackupParseError) {
+    if (error === 'unsupported_version') return 'importErrorVersion';
+    if (error === 'too_large') return 'importErrorTooLarge';
+    return 'importErrorInvalid';
+  }
+
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setStatusMsg(null);
+    setPendingImport(null);
     if (file.size > MAX_BACKUP_LENGTH) {
       setStatusMsg(t(language, 'importErrorTooLarge'));
       e.target.value = '';
@@ -147,29 +163,42 @@ export const SettingsModal = memo(function SettingsModal({
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === 'string' ? reader.result : '';
-      const result = onImportBackup(content);
-      if (result.ok) {
-        setStatusMsg(
-          t(language, 'importSuccess', {
-            sessions: result.sessions,
-            tasks: result.tasks,
-          })
-        );
-      } else {
-        const errorKey =
-          result.error === 'unsupported_version'
-            ? 'importErrorVersion'
-            : result.error === 'too_large'
-              ? 'importErrorTooLarge'
-              : 'importErrorInvalid';
-        setStatusMsg(t(language, errorKey));
+      const parsed = validateAndParseBackup(content);
+      if (!parsed.ok) {
+        setStatusMsg(t(language, importErrorKey(parsed.error)));
+        return;
       }
+      const dates = parsed.state.sessions.map((session) => session.date).sort();
+      setPendingImport({
+        jsonText: content,
+        tasks: parsed.state.tasks.length,
+        sessions: parsed.state.sessions.length,
+        categories: parsed.state.categories.length,
+        firstDate: dates[0] ?? null,
+        lastDate: dates[dates.length - 1] ?? null,
+      });
     };
     reader.onerror = () => {
       setStatusMsg(t(language, 'importErrorInvalid'));
     };
     reader.readAsText(file);
     e.target.value = '';
+  }
+
+  function confirmImport() {
+    if (!pendingImport) return;
+    const result = onImportBackup(pendingImport.jsonText);
+    setPendingImport(null);
+    if (result.ok) {
+      setStatusMsg(
+        t(language, 'importSuccess', {
+          sessions: result.sessions,
+          tasks: result.tasks,
+        })
+      );
+    } else {
+      setStatusMsg(t(language, importErrorKey(result.error)));
+    }
   }
 
   return (
@@ -392,6 +421,7 @@ export const SettingsModal = memo(function SettingsModal({
                     onClick={() => {
                       if (window.confirm(t(language, 'clearAllConfirm'))) {
                         onClearAll();
+                        setPendingImport(null);
                         setStatusMsg(t(language, 'dataCleared'));
                       }
                     }}
@@ -401,6 +431,44 @@ export const SettingsModal = memo(function SettingsModal({
                   </button>
                 </div>
               </div>
+
+              {pendingImport && (
+                <div className="settings-box import-preview-box">
+                  <h4>{t(language, 'importPreviewTitle')}</h4>
+                  <p>
+                    {t(language, 'importPreviewSummary', {
+                      tasks: pendingImport.tasks,
+                      sessions: pendingImport.sessions,
+                      categories: pendingImport.categories,
+                    })}
+                  </p>
+                  {pendingImport.firstDate && pendingImport.lastDate && (
+                    <p className="import-preview-dates mono">
+                      {t(language, 'importPreviewDates', {
+                        from: pendingImport.firstDate,
+                        to: pendingImport.lastDate,
+                      })}
+                    </p>
+                  )}
+                  <p>{t(language, 'importPreviewWarning')}</p>
+                  <div className="btn-row">
+                    <button type="button" className="btn-small" onClick={confirmImport}>
+                      <Check size={14} />
+                      <span>{t(language, 'importConfirm')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-small outline"
+                      onClick={() => {
+                        setPendingImport(null);
+                        setStatusMsg(null);
+                      }}
+                    >
+                      {t(language, 'importCancel')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
 

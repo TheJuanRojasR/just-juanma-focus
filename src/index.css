@@ -2990,3 +2990,12 @@ button.heat-cell {
       'ring today';
   }
 }
+
+.import-preview-box {
+  border-color: var(--border-strong);
+}
+
+.import-preview-dates {
+  font-size: 0.72rem;
+  color: var(--text-muted) !important;
+}

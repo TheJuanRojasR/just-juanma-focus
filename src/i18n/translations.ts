@@ -141,6 +141,13 @@ export const translations = {
     importErrorInvalid:
       'Archivo inválido o corrupto. Verifica que sea un respaldo JSON de Just Juanma Focus.',
     exportSuccess: 'Respaldo descargado.',
+    importPreviewTitle: 'Respaldo listo para importar',
+    importPreviewSummary: 'Tareas: {tasks} · Sesiones: {sessions} · Etiquetas: {categories}',
+    importPreviewDates: 'Rango de fechas: {from} → {to}',
+    importPreviewWarning:
+      'Se reemplazarán todos tus datos actuales. Si quieres conservarlos, exporta un respaldo antes de continuar.',
+    importConfirm: 'Confirmar importación',
+    importCancel: 'Cancelar',
 
     clearAllData: 'Borrar todos los datos',
     clearAllConfirm:
@@ -360,6 +367,13 @@ export const translations = {
     importErrorInvalid:
       'Invalid or corrupted file. Make sure it is a Just Juanma Focus JSON backup.',
     exportSuccess: 'Backup downloaded.',
+    importPreviewTitle: 'Backup ready to import',
+    importPreviewSummary: 'Tasks: {tasks} · Sessions: {sessions} · Tags: {categories}',
+    importPreviewDates: 'Date range: {from} → {to}',
+    importPreviewWarning:
+      'This will replace all your current data. Export a backup first if you want to keep it.',
+    importConfirm: 'Confirm import',
+    importCancel: 'Cancel',
 
     clearAllData: 'Clear all data',
     clearAllConfirm: 'This will remove all tasks and sessions stored in this browser. Continue?',

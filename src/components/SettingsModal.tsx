@@ -290,7 +290,7 @@ export const SettingsModal = memo(function SettingsModal({
               </div>
 
               <div className="settings-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                <div className="settings-volume-header">
                   <span>{t(language, 'soundVolume')}</span>
                   <span className="mono">{Math.round(draft.soundVolume * 100)}%</span>
                 </div>
@@ -358,7 +358,7 @@ export const SettingsModal = memo(function SettingsModal({
                     ref={fileInputRef}
                     type="file"
                     accept="application/json,.json"
-                    style={{ display: 'none' }}
+                    className="hidden-file-input"
                     onChange={handleFileChange}
                   />
                 </div>

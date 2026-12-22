@@ -229,7 +229,7 @@ export const StatsDashboard = memo(function StatsDashboard({
           <span className="kpi-label">
             <TrendingUp size={14} /> {t(language, 'productiveSlot')}
           </span>
-          <span className="kpi-value" style={{ fontSize: '1.35rem' }}>
+          <span className="kpi-value kpi-value-slot">
             {slotLabel}
           </span>
           <span className="kpi-detail mono">{slotRange}</span>
@@ -288,7 +288,7 @@ export const StatsDashboard = memo(function StatsDashboard({
               <span className="kpi-label">
                 {t(language, 'milestoneLabel', { target: milestone.targetHours })}
               </span>
-              <span className="prob-value mono" style={{ fontSize: '1.15rem' }}>
+              <span className="prob-value mono prob-value-milestone">
                 {milestone.daysAway !== null
                   ? t(language, 'milestoneDaysAway', { days: milestone.daysAway })
                   : '—'}
@@ -324,7 +324,7 @@ export const StatsDashboard = memo(function StatsDashboard({
       {/* Heatmap + Categories */}
       <div className="charts-grid">
         <section className="card">
-          <div className="card-header" style={{ marginBottom: 14 }}>
+          <div className="card-header heatmap-card-header">
             <h2 className="card-title">{t(language, 'heatmapTitle')}</h2>
             <span className="card-meta mono">
               {hoveredInfo
@@ -389,7 +389,7 @@ export const StatsDashboard = memo(function StatsDashboard({
         <section className="card">
           <h2 className="card-title">{t(language, 'categoryDistTitle')}</h2>
           {catDist.length === 0 ? (
-            <div className="empty-state" style={{ marginTop: 14 }}>
+            <div className="empty-state stats-empty-state">
               {t(language, 'noSessionsMonth')}
             </div>
           ) : (
@@ -398,7 +398,7 @@ export const StatsDashboard = memo(function StatsDashboard({
                 <div key={item.categoryId} className="cat-dist-row">
                   <div className="cat-dist-top">
                     <span>{item.name}</span>
-                    <span className="mono" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="mono cat-dist-value">
                       {item.hours}h · {item.percentage}%
                     </span>
                   </div>

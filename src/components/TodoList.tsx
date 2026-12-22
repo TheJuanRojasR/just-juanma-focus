@@ -270,7 +270,7 @@ export const TodoList = memo(function TodoList({
                   const hasAssignedTasks = assignedCount > 0;
                   return (
                     <div key={cat.id} className="cat-row">
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <span className="cat-row-name">
                         <span>{cat.name}</span>
                         {hasAssignedTasks && (
                           <span className="cat-badge mono">{assignedCount}</span>
@@ -407,7 +407,7 @@ export const TodoList = memo(function TodoList({
                         onChange={setEditEst}
                         ariaLabel={t(language, 'estPomodorosShort')}
                       />
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div className="task-edit-actions">
                         <button
                           type="button"
                           className="btn-small"
@@ -453,8 +453,8 @@ export const TodoList = memo(function TodoList({
                     onClick={() => onSelectActive(isActive ? null : task.id)}
                     title={isTaskLocked ? t(language, 'taskLockedTooltip') : t(language, 'selectActive')}
                   >
-                    <span className="task-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      {isActive && isTaskLocked && <Lock size={12} style={{ opacity: 0.65, flexShrink: 0 }} />}
+                    <span className="task-title task-title-row">
+                      {isActive && isTaskLocked && <Lock size={12} className="task-lock-icon" />}
                       <span>{task.title}</span>
                     </span>
                     {catMap.has(task.categoryId) && (

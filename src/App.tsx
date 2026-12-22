@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppState } from './types';
 import { t } from './i18n/translations';
-import { loadState, saveState } from './utils/storage';
+import { consumeLoadWarning, loadState, saveState } from './utils/storage';
 import { normalizeDayState } from './utils/appState';
 import { calculateFinishAt } from './utils/stats';
 import { QUOTES } from './data/quotes';
@@ -97,6 +97,7 @@ export default function App() {
   const lang = state.settings.language;
   const currentQuote = QUOTES[quoteIdx % QUOTES.length];
   const enteredFullscreenRef = useRef(false);
+  const storageWarningRef = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(
@@ -123,10 +124,22 @@ export default function App() {
     }
   }, [todayStr, commitState]);
 
-  // Persist state to localStorage
   useEffect(() => {
-    saveState(state);
-  }, [state]);
+    if (consumeLoadWarning() === 'corrupt_storage') {
+      showToast(t(stateRef.current.settings.language, 'corruptStorageRecovered'));
+    }
+  }, [showToast]);
+
+  // Persist state to localStorage and warn once if storage rejects writes (e.g. quota).
+  useEffect(() => {
+    const saved = saveState(state);
+    if (saved) {
+      storageWarningRef.current = false;
+    } else if (!storageWarningRef.current) {
+      storageWarningRef.current = true;
+      showToast(t(state.settings.language, 'storageSaveFailed'));
+    }
+  }, [state, showToast]);
 
   // Apply theme, language, dynamic favicon, and OBS transparency on document
   useEffect(() => {

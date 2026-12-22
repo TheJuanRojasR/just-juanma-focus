@@ -12,7 +12,20 @@ import { getTodayStr } from './date';
 export { getTodayStr };
 
 export const STORAGE_KEY = 'jj_focus_v1';
+export const CORRUPT_BACKUP_KEY = 'jj_focus_v1_corrupt';
+export const MAX_BACKUP_LENGTH = 2_000_000;
 export const CURRENT_VERSION = 2;
+
+export type BackupParseError =
+  'invalid_json' | 'invalid_schema' | 'unsupported_version' | 'too_large';
+
+let loadWarning: 'corrupt_storage' | null = null;
+
+export function consumeLoadWarning(): 'corrupt_storage' | null {
+  const warning = loadWarning;
+  loadWarning = null;
+  return warning;
+}
 
 export const DEFAULT_CATEGORIES: Category[] = [];
 
@@ -140,6 +153,23 @@ function validateSession(raw: unknown): raw is SessionRecord {
   );
 }
 
+function hasDuplicateIds(items: Array<{ id: string }>): boolean {
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (seen.has(item.id)) return true;
+    seen.add(item.id);
+  }
+  return false;
+}
+
+function preserveCorruptRaw(raw: string): void {
+  try {
+    localStorage.setItem(CORRUPT_BACKUP_KEY, raw);
+  } catch {
+    // Best effort: storage may be unavailable or full.
+  }
+}
+
 function parseBreakCounts(raw: unknown, today: string): BreakCountsToday {
   if (!isObject(raw)) return { date: today, shortBreak: 0, longBreak: 0 };
   const date =
@@ -154,22 +184,32 @@ function parseBreakCounts(raw: unknown, today: string): BreakCountsToday {
 }
 
 export function loadState(): AppState {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
     const parsed = validateAndParseBackup(raw);
-    if (!parsed.ok) return createInitialState();
+    if (!parsed.ok) {
+      preserveCorruptRaw(raw);
+      loadWarning = 'corrupt_storage';
+      return createInitialState();
+    }
     return normalizeDayState(parsed.state, getTodayStr());
   } catch {
+    if (raw) {
+      preserveCorruptRaw(raw);
+      loadWarning = 'corrupt_storage';
+    }
     return createInitialState();
   }
 }
 
-export function saveState(state: AppState): void {
+export function saveState(state: AppState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // Storage quota exceeded or disabled — ignore gracefully
+    return false;
   }
 }
 
@@ -192,7 +232,11 @@ export function exportBackup(state: AppState): void {
 
 export function validateAndParseBackup(
   jsonText: string
-): { ok: true; state: AppState } | { ok: false; error: 'invalid_json' | 'invalid_schema' } {
+): { ok: true; state: AppState } | { ok: false; error: BackupParseError } {
+  if (jsonText.length > MAX_BACKUP_LENGTH) {
+    return { ok: false, error: 'too_large' };
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
@@ -206,9 +250,16 @@ export function validateAndParseBackup(
 
   if (
     typeof parsed.version !== 'number' ||
-    !Array.isArray(parsed.tasks) ||
-    !Array.isArray(parsed.sessions)
+    !Number.isInteger(parsed.version) ||
+    parsed.version < 1
   ) {
+    return { ok: false, error: 'invalid_schema' };
+  }
+  if (parsed.version > CURRENT_VERSION) {
+    return { ok: false, error: 'unsupported_version' };
+  }
+
+  if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.sessions)) {
     return { ok: false, error: 'invalid_schema' };
   }
 
@@ -221,18 +272,21 @@ export function validateAndParseBackup(
     return { ok: false, error: 'invalid_schema' };
   }
 
-  let categories: Category[] = [];
-  if (Array.isArray(parsed.categories) && parsed.categories.every(validateCategory)) {
-    categories = parsed.categories
-      .filter((c) => !c.isDefault)
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        isDefault: false,
-      }));
+  let rawCategories: Category[] = [];
+  if (parsed.categories !== undefined) {
+    if (!Array.isArray(parsed.categories) || !parsed.categories.every(validateCategory)) {
+      return { ok: false, error: 'invalid_schema' };
+    }
+    rawCategories = parsed.categories;
   }
 
-  const tasks: Task[] = parsed.tasks.map((task) => ({
+  const categories: Category[] = rawCategories.map((category) => ({
+    id: category.id,
+    name: category.name,
+    isDefault: category.isDefault === true,
+  }));
+
+  const parsedTasks: Task[] = parsed.tasks.map((task) => ({
     ...task,
     completedAt: typeof task.completedAt === 'string' ? task.completedAt : null,
   }));
@@ -242,6 +296,16 @@ export function validateAndParseBackup(
     taskId: typeof s.taskId === 'string' ? s.taskId : null,
     taskTitle: typeof s.taskTitle === 'string' ? s.taskTitle : null,
     categoryId: typeof s.categoryId === 'string' ? s.categoryId : null,
+  }));
+
+  if (hasDuplicateIds(parsedTasks) || hasDuplicateIds(sessions) || hasDuplicateIds(categories)) {
+    return { ok: false, error: 'invalid_schema' };
+  }
+
+  const categoryIds = new Set(categories.map((category) => category.id));
+  const tasks: Task[] = parsedTasks.map((task) => ({
+    ...task,
+    categoryId: task.categoryId === '' || categoryIds.has(task.categoryId) ? task.categoryId : '',
   }));
 
   const activeTaskId =

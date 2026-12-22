@@ -153,6 +153,13 @@ export const translations = {
     close: 'Cerrar',
     saveSettings: 'Guardar',
     discardSettingsConfirm: '¿Descartar los cambios sin guardar?',
+    corruptStorageRecovered:
+      'No se pudo leer tu respaldo local; se guardó una copia y se inició con datos nuevos.',
+    storageSaveFailed: 'No se pudo guardar en este navegador (almacenamiento lleno o bloqueado).',
+    importErrorVersion: 'El respaldo pertenece a una versión más reciente de la app.',
+    importErrorTooLarge: 'El archivo de respaldo es demasiado grande.',
+    loadDemoConfirm:
+      'Esto reemplazará tus tareas y sesiones actuales por 2 meses de datos demo. ¿Continuar?',
     pauseBeforeModeChange: 'Pausa el temporizador antes de cambiar de modo.',
     cannotCompleteActiveLocked:
       'No puedes completar la tarea activa mientras el temporizador está en curso.',
@@ -357,6 +364,13 @@ export const translations = {
     close: 'Close',
     saveSettings: 'Save',
     discardSettingsConfirm: 'Discard unsaved changes?',
+    corruptStorageRecovered:
+      'Your local data could not be read; a copy was preserved and the app started fresh.',
+    storageSaveFailed: 'Could not save in this browser (storage is full or blocked).',
+    importErrorVersion: 'This backup belongs to a newer app version.',
+    importErrorTooLarge: 'The backup file is too large.',
+    loadDemoConfirm:
+      'This will replace your current tasks and sessions with 2 months of demo data. Continue?',
     pauseBeforeModeChange: 'Pause the timer before switching modes.',
     cannotCompleteActiveLocked: 'Cannot complete the active task while the timer is in progress.',
     cannotSwitchActiveLocked: 'Cannot switch or clear the task while the timer is in progress.',

@@ -3,6 +3,7 @@ import { Download, Trash2, Upload, Volume2, X } from 'lucide-react';
 import type { AppSettings, Language } from '../types';
 import { t } from '../i18n/translations';
 import { playChime } from '../utils/sound';
+import type { BackupParseError } from '../utils/storage';
 import { NumberInput } from './NumberInput';
 
 type SettingsTab = 'timer' | 'audio' | 'data';
@@ -15,7 +16,7 @@ interface SettingsModalProps {
   onExportBackup: () => void;
   onImportBackup: (
     jsonText: string
-  ) => { ok: true; sessions: number; tasks: number } | { ok: false };
+  ) => { ok: true; sessions: number; tasks: number } | { ok: false; error: BackupParseError };
   onLoadDemo: () => void;
   onClearAll: () => void;
 }
@@ -152,8 +153,17 @@ export const SettingsModal = memo(function SettingsModal({
           })
         );
       } else {
-        setStatusMsg(t(language, 'importErrorInvalid'));
+        const errorKey =
+          result.error === 'unsupported_version'
+            ? 'importErrorVersion'
+            : result.error === 'too_large'
+              ? 'importErrorTooLarge'
+              : 'importErrorInvalid';
+        setStatusMsg(t(language, errorKey));
       }
+    };
+    reader.onerror = () => {
+      setStatusMsg(t(language, 'importErrorInvalid'));
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -382,6 +392,7 @@ export const SettingsModal = memo(function SettingsModal({
                     type="button"
                     className="btn-small outline"
                     onClick={() => {
+                      if (!window.confirm(t(language, 'loadDemoConfirm'))) return;
                       onLoadDemo();
                       setStatusMsg(t(language, 'demoLoaded'));
                     }}

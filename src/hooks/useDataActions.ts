@@ -65,7 +65,7 @@ export function useDataActions({
   const importBackup = useCallback(
     (jsonText: string) => {
       const result = validateAndParseBackup(jsonText);
-      if (!result.ok) return { ok: false as const };
+      if (!result.ok) return { ok: false as const, error: result.error };
       commitState(result.state);
       resetTimerToIdle(result.state.settings);
       return {

@@ -547,6 +547,14 @@ button:disabled {
   margin-top: 2px;
 }
 
+.stats-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .month-switcher {
   display: inline-flex;
   align-items: center;

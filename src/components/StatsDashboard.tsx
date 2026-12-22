@@ -146,29 +146,7 @@ export const StatsDashboard = memo(function StatsDashboard({
           <h1 className="stats-title">{t(language, 'statsTitle')}</h1>
           <p className="stats-subtitle">{t(language, 'statsSubtitle')}</p>
         </div>
-        <div className="month-switcher">
-          <button
-            type="button"
-            className="task-icon-btn"
-            onClick={() => shiftMonth(-1)}
-            aria-label={t(language, 'previousMonth')}
-            title={t(language, 'previousMonth')}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <span className="month-label" aria-live="polite">
-            {monthName} {selectedYear}
-          </span>
-          <button
-            type="button"
-            className="task-icon-btn"
-            onClick={() => shiftMonth(1)}
-            aria-label={t(language, 'nextMonth')}
-            title={t(language, 'nextMonth')}
-            disabled={isCurrentMonth || isFutureMonth}
-          >
-            <ChevronRight size={18} />
-          </button>
+        <div className="stats-header-controls">
           {!isCurrentMonth && (
             <button
               type="button"
@@ -178,6 +156,30 @@ export const StatsDashboard = memo(function StatsDashboard({
               {t(language, 'currentMonth')}
             </button>
           )}
+          <div className="month-switcher">
+            <button
+              type="button"
+              className="task-icon-btn"
+              onClick={() => shiftMonth(-1)}
+              aria-label={t(language, 'previousMonth')}
+              title={t(language, 'previousMonth')}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <span className="month-label" aria-live="polite">
+              {monthName} {selectedYear}
+            </span>
+            <button
+              type="button"
+              className="task-icon-btn"
+              onClick={() => shiftMonth(1)}
+              aria-label={t(language, 'nextMonth')}
+              title={t(language, 'nextMonth')}
+              disabled={isCurrentMonth || isFutureMonth}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
         </div>
       </div>
 

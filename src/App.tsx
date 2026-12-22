@@ -19,7 +19,7 @@ import {
 } from './utils/timer';
 import { playChime } from './utils/sound';
 import { calculateFinishAt, generateYouTubeSummary } from './utils/stats';
-import { generateDemoData } from './utils/demoData';
+import { generateDemoData, mergeDemoData } from './utils/demoData';
 import { QUOTES } from './data/quotes';
 import { SideDock } from './components/SideDock';
 import { PomodoroTimer } from './components/PomodoroTimer';
@@ -664,18 +664,7 @@ export default function App() {
 
   function handleLoadDemo() {
     const demo = generateDemoData();
-    const today = getTodayStr();
-    const todayBlocks = demo.sessions.filter(
-      (s) => s.date === today && s.status === 'completed'
-    ).length;
-    const updated: AppState = {
-      ...stateRef.current,
-      sessions: demo.sessions,
-      tasks: demo.tasks,
-      activeTaskId: demo.tasks[0]?.id ?? null,
-      completedFocusBlocksToday: todayBlocks,
-      lastActiveDate: today,
-    };
+    const updated = mergeDemoData(stateRef.current, demo);
     stateRef.current = updated;
     setState(updated);
     resetTimerToIdle(updated.settings);

@@ -1,5 +1,18 @@
-import type { SessionRecord, Task } from '../types';
-import { getTodayStr } from './storage';
+import type { AppState, Category, SessionRecord, Task } from '../types';
+import { getTodayStr } from './date';
+
+export interface DemoData {
+  sessions: SessionRecord[];
+  tasks: Task[];
+  categories: Category[];
+}
+
+export const DEMO_CATEGORIES: Category[] = [
+  { id: 'english', name: 'Inglés', isDefault: false },
+  { id: 'qa', name: 'QA', isDefault: false },
+  { id: 'project', name: 'Proyecto', isDefault: false },
+  { id: 'personal', name: 'Personal', isDefault: false },
+];
 
 const SAMPLE_TASKS_BY_CATEGORY: Record<string, string[]> = {
   english: [
@@ -34,7 +47,7 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-export function generateDemoData(): { sessions: SessionRecord[]; tasks: Task[] } {
+export function generateDemoData(): DemoData {
   const rand = seededRandom(20261221);
   const sessions: SessionRecord[] = [];
   const today = new Date();
@@ -138,5 +151,58 @@ export function generateDemoData(): { sessions: SessionRecord[]; tasks: Task[] }
     },
   ];
 
-  return { sessions, tasks };
+  return {
+    sessions,
+    tasks,
+    categories: DEMO_CATEGORIES.map((category) => ({ ...category })),
+  };
+}
+
+export function mergeDemoData(state: AppState, demo: DemoData, now: Date = new Date()): AppState {
+  const today = getTodayStr(now);
+  const idMap = new Map<string, string>();
+  const addedCategories: Category[] = [...state.categories];
+
+  for (const demoCategory of demo.categories) {
+    const existing =
+      state.categories.find((category) => category.id === demoCategory.id) ??
+      state.categories.find(
+        (category) =>
+          category.name.trim().toLowerCase() === demoCategory.name.trim().toLowerCase()
+      );
+
+    if (existing) {
+      idMap.set(demoCategory.id, existing.id);
+    } else {
+      idMap.set(demoCategory.id, demoCategory.id);
+      addedCategories.push({ ...demoCategory });
+    }
+  }
+
+  const tasks: Task[] = demo.tasks.map((task) => ({
+    ...task,
+    categoryId: idMap.get(task.categoryId) ?? task.categoryId,
+  }));
+
+  const sessions: SessionRecord[] = demo.sessions.map((session) => ({
+    ...session,
+    categoryId: session.categoryId
+      ? idMap.get(session.categoryId) ?? session.categoryId
+      : null,
+  }));
+
+  const completedBlocksToday = sessions.filter(
+    (session) => session.date === today && session.status === 'completed'
+  ).length;
+
+  return {
+    ...state,
+    categories: addedCategories,
+    tasks,
+    sessions,
+    activeTaskId: tasks[0]?.id ?? null,
+    completedFocusBlocksToday: completedBlocksToday,
+    lastActiveDate: today,
+    breakCountsToday: { date: today, shortBreak: 0, longBreak: 0 },
+  };
 }

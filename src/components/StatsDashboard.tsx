@@ -38,11 +38,26 @@ export function StatsDashboard({
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+  const isCurrentMonth = selectedYear === now.getFullYear() && selectedMonth === now.getMonth();
+  const isFutureMonth =
+    selectedYear > now.getFullYear() ||
+    (selectedYear === now.getFullYear() && selectedMonth > now.getMonth());
 
   function shiftMonth(delta: number) {
     const d = new Date(selectedYear, selectedMonth + delta, 1);
+    const nextIsFuture =
+      d.getFullYear() > now.getFullYear() ||
+      (d.getFullYear() === now.getFullYear() && d.getMonth() > now.getMonth());
+    if (nextIsFuture) return;
     setSelectedYear(d.getFullYear());
     setSelectedMonth(d.getMonth());
+    setHoveredDay(null);
+  }
+
+  function goToCurrentMonth() {
+    const current = new Date();
+    setSelectedYear(current.getFullYear());
+    setSelectedMonth(current.getMonth());
     setHoveredDay(null);
   }
 
@@ -143,21 +158,33 @@ export function StatsDashboard({
             type="button"
             className="task-icon-btn"
             onClick={() => shiftMonth(-1)}
-            aria-label="Previous month"
+            aria-label={t(language, 'previousMonth')}
+            title={t(language, 'previousMonth')}
           >
             <ChevronLeft size={18} />
           </button>
-          <span className="month-label">
+          <span className="month-label" aria-live="polite">
             {monthName} {selectedYear}
           </span>
           <button
             type="button"
             className="task-icon-btn"
             onClick={() => shiftMonth(1)}
-            aria-label="Next month"
+            aria-label={t(language, 'nextMonth')}
+            title={t(language, 'nextMonth')}
+            disabled={isCurrentMonth || isFutureMonth}
           >
             <ChevronRight size={18} />
           </button>
+          {!isCurrentMonth && (
+            <button
+              type="button"
+              className="btn-small outline month-current-btn"
+              onClick={goToCurrentMonth}
+            >
+              {t(language, 'currentMonth')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -320,21 +347,30 @@ export function StatsDashboard({
             {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
               <div key={`empty-${idx}`} className="heat-cell empty" />
             ))}
-            {dayAggs.map((d) => (
-              <div
-                key={d.date}
-                className={`heat-cell lvl-${getHeatLevel(d.minutes)} mono`}
-                title={t(language, 'dayTooltip', {
-                  date: d.date,
-                  min: Math.round(d.minutes),
-                  count: d.completedCount,
-                })}
-                onMouseEnter={() => setHoveredDay(d.date)}
-                onMouseLeave={() => setHoveredDay(null)}
-              >
-                {d.day}
-              </div>
-            ))}
+            {dayAggs.map((d) => {
+              const label = t(language, 'dayTooltip', {
+                date: d.date,
+                min: Math.round(d.minutes),
+                count: d.completedCount,
+              });
+              const isHover = hoveredDay === d.date;
+              return (
+                <button
+                  key={d.date}
+                  type="button"
+                  className={`heat-cell lvl-${getHeatLevel(d.minutes)} mono ${isHover ? 'is-hover' : ''}`}
+                  title={label}
+                  aria-label={label}
+                  onMouseEnter={() => setHoveredDay(d.date)}
+                  onMouseLeave={() => setHoveredDay(null)}
+                  onFocus={() => setHoveredDay(d.date)}
+                  onBlur={() => setHoveredDay(null)}
+                  onClick={() => setHoveredDay(d.date)}
+                >
+                  {d.day}
+                </button>
+              );
+            })}
           </div>
 
           <div className="heat-legend">
@@ -444,12 +480,24 @@ export function StatsDashboard({
               const y = padTop + plotH - barH;
               const isHover = hoveredDay === d.date;
               const showLabel = d.day === 1 || d.day % 5 === 0 || d.day === dayAggs.length;
+              const label = t(language, 'dayTooltip', {
+                date: d.date,
+                min: Math.round(d.minutes),
+                count: d.completedCount,
+              });
 
               return (
                 <g
                   key={d.date}
+                  className="bar-group"
+                  role="img"
+                  tabIndex={0}
+                  aria-label={label}
                   onMouseEnter={() => setHoveredDay(d.date)}
                   onMouseLeave={() => setHoveredDay(null)}
+                  onFocus={() => setHoveredDay(d.date)}
+                  onBlur={() => setHoveredDay(null)}
+                  onClick={() => setHoveredDay(d.date)}
                 >
                   <rect
                     x={x}
@@ -485,7 +533,7 @@ export function StatsDashboard({
           </svg>
         </div>
 
-        <div className="chart-tooltip mono">
+        <div className="chart-tooltip mono" role="status" aria-live="polite">
           {hoveredInfo
             ? t(language, 'dayTooltip', {
                 date: hoveredInfo.date,

@@ -10,6 +10,9 @@ export const translations = {
     settings: 'Ajustes',
     toggleTheme: 'Cambiar tema',
     toggleLanguage: 'Switch to English',
+    previousMonth: 'Mes anterior',
+    nextMonth: 'Mes siguiente',
+    currentMonth: 'Mes actual',
 
     // Timer
     modeFocus: 'Enfoque',
@@ -174,6 +177,9 @@ export const translations = {
     settings: 'Settings',
     toggleTheme: 'Toggle theme',
     toggleLanguage: 'Cambiar a Español',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    currentMonth: 'Current month',
 
     // Timer
     modeFocus: 'Focus',

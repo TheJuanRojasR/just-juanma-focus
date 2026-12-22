@@ -960,7 +960,7 @@ button:disabled {
 
 .heat-cell.lvl-2 {
   background: var(--heat-2);
-  color: var(--accent-contrast);
+  color: var(--text);
 }
 
 .heat-cell.lvl-3 {
@@ -2769,4 +2769,29 @@ input[type='number'] {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Interactive stats controls */
+button.heat-cell {
+  font: inherit;
+  cursor: pointer;
+}
+
+.heat-cell.is-hover,
+.heat-cell:focus-visible {
+  border-color: var(--accent);
+  transform: scale(1.04);
+}
+
+.bar-group:focus-visible {
+  outline: none;
+}
+
+.bar-group:focus-visible rect:nth-of-type(2) {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.month-current-btn {
+  white-space: nowrap;
 }

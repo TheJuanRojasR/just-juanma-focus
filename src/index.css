@@ -2981,3 +2981,12 @@ button.heat-cell {
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+
+@media (max-height: 480px) and (min-width: 400px) {
+  .focus-stage.no-active-task {
+    grid-template-areas:
+      'tabs tabs'
+      'ring quote'
+      'ring today';
+  }
+}

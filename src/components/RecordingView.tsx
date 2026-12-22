@@ -121,11 +121,13 @@ export function RecordingView({
             <div className="rec-progress-fill" style={{ width: `${elapsedPct}%` }} />
           </div>
 
-          <div className="rec-bottom-info">
-            <span className="rec-active-task" title={activeTask?.title ?? undefined}>
-              {activeTask ? activeTask.title : '\u00A0'}
-            </span>
-          </div>
+          {activeTask && (
+            <div className="rec-bottom-info">
+              <span className="rec-active-task" title={activeTask.title}>
+                {activeTask.title}
+              </span>
+            </div>
+          )}
 
           <div className="rec-quote-wrap">
             <p className="rec-quote-text">“{quote[language]}”</p>

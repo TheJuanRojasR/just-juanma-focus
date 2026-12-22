@@ -55,7 +55,10 @@ export function PomodoroTimer({
   const { mm, ss } = splitClock(secondsLeft);
 
   return (
-    <section className="focus-stage" aria-label={t(language, 'pomodoroTimerAria')}>
+    <section
+      className={`focus-stage ${activeTask ? 'has-active-task' : 'no-active-task'}`}
+      aria-label={t(language, 'pomodoroTimerAria')}
+    >
       <div className="mode-tabs-inline" role="tablist">
         {(['focus', 'shortBreak', 'longBreak'] as TimerMode[]).map((tabMode) => {
           const isActive = mode === tabMode;
@@ -119,9 +122,11 @@ export function PomodoroTimer({
         </div>
       </div>
 
-      <div className="stage-active-task" title={activeTask?.title ?? undefined}>
-        {activeTask ? activeTask.title : '\u00A0'}
-      </div>
+      {activeTask && (
+        <div className="stage-active-task" title={activeTask.title}>
+          {activeTask.title}
+        </div>
+      )}
 
       <div className="stage-quote-wrap">
         <p className="stage-quote-text">“{quote[language]}”</p>

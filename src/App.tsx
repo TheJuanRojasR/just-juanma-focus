@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppSettings, AppState, SessionRecord, TimerMode } from './types';
+import type { AppSettings, AppState, SessionRecord, TimerMode, TimerState } from './types';
 import { t } from './i18n/translations';
 import {
   createInitialState,
@@ -9,6 +9,13 @@ import {
   saveState,
   validateAndParseBackup,
 } from './utils/storage';
+import {
+  createIdleTimer,
+  getModeDurationSeconds,
+  getRemainingSeconds,
+  loadTimerState,
+  saveTimerState,
+} from './utils/timer';
 import { playChime } from './utils/sound';
 import { calculateFinishAt, generateYouTubeSummary } from './utils/stats';
 import { generateDemoData } from './utils/demoData';
@@ -21,12 +28,6 @@ import { StatsDashboard } from './components/StatsDashboard';
 import { RecordingView } from './components/RecordingView';
 import { SettingsModal } from './components/SettingsModal';
 
-function getModeDurationSeconds(mode: TimerMode, settings: AppSettings): number {
-  if (mode === 'focus') return settings.focusMinutes * 60;
-  if (mode === 'shortBreak') return settings.shortBreakMinutes * 60;
-  return settings.longBreakMinutes * 60;
-}
-
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -38,19 +39,42 @@ export default function App() {
   }, []);
 
   const [state, setState] = useState<AppState>(() => loadState());
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const [timer, setTimer] = useState<TimerState>(() => loadTimerState(state.settings));
+  const timerRef = useRef(timer);
+  useEffect(() => {
+    timerRef.current = timer;
+  }, [timer]);
+
+  // Persist the timer snapshot. While running, remaining time is derived from endsAt,
+  // so we only persist on phase/pause/resume transitions instead of every tick.
+  useEffect(() => {
+    saveTimerState(timer);
+  }, [
+    timer.mode,
+    timer.isRunning,
+    timer.endsAt,
+    timer.phaseDurationSeconds,
+    timer.sessionStartedAt,
+    timer.isRunning ? null : timer.secondsLeft,
+  ]);
+
   const [activeTab, setActiveTab] = useState<'focus' | 'stats'>('focus');
   const [isRecording, setIsRecording] = useState(isObsMode);
   const [tasksOpen, setTasksOpen] = useState(false);
+  const [breakCountsToday, setBreakCountsToday] = useState({ shortBreak: 0, longBreak: 0 });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  const [mode, setMode] = useState<TimerMode>('focus');
-  const [secondsLeft, setSecondsLeft] = useState(() =>
-    getModeDurationSeconds('focus', state.settings)
-  );
-  const [isRunning, setIsRunning] = useState(false);
-  const [breakCountsToday, setBreakCountsToday] = useState({ shortBreak: 0, longBreak: 0 });
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
+
+  const mode = timer.mode;
+  const secondsLeft = timer.secondsLeft;
+  const isRunning = timer.isRunning;
+  const totalSeconds = timer.phaseDurationSeconds;
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -68,12 +92,11 @@ export default function App() {
 
   const currentQuote = QUOTES[quoteIdx % QUOTES.length];
 
-  const sessionStartRef = useRef<Date | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const enteredFullscreenRef = useRef(false);
+  const completedEndsAtRef = useRef<number | null>(null);
 
   const lang = state.settings.language;
-  const totalSeconds = getModeDurationSeconds(mode, state.settings);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -154,173 +177,271 @@ export default function App() {
     }
   }, []);
 
-  const recordSessionIfNeeded = useCallback(
-    (status: 'completed' | 'cancelled', plannedMinutes: number, actualMinutes: number) => {
-      const startDate = sessionStartRef.current ?? new Date(Date.now() - actualMinutes * 60000);
-      const endDate = new Date();
-      const dateStr = getTodayStr(endDate);
+  const logCancelledIfElapsed = useCallback(
+    (snapshot: TimerState) => {
+      if (snapshot.mode !== 'focus') return;
+      const nowMs = Date.now();
+      const remaining = getRemainingSeconds(snapshot, nowMs);
+      const elapsedSeconds = snapshot.phaseDurationSeconds - remaining;
+      if (elapsedSeconds < 60) return;
+
+      const endedAt = new Date(nowMs);
+      const startedAt = snapshot.sessionStartedAt
+        ? new Date(snapshot.sessionStartedAt)
+        : new Date(nowMs - elapsedSeconds * 1000);
+      const plannedMinutes = Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60));
+      const actualMinutes = Math.max(1, Math.floor(elapsedSeconds / 60));
+      const dateStr = getTodayStr(endedAt);
 
       setState((prev) => {
         const activeTask = prev.tasks.find((task) => task.id === prev.activeTaskId) ?? null;
         const record: SessionRecord = {
           id: makeId('sess'),
           date: dateStr,
-          startedAt: startDate.toISOString(),
-          endedAt: endDate.toISOString(),
-          hourOfDay: startDate.getHours(),
+          startedAt: startedAt.toISOString(),
+          endedAt: endedAt.toISOString(),
+          hourOfDay: startedAt.getHours(),
           plannedMinutes,
-          actualMinutes: Math.max(1, Math.round(actualMinutes)),
-          status,
+          actualMinutes,
+          status: 'cancelled',
           taskId: activeTask?.id ?? null,
           taskTitle: activeTask?.title ?? null,
           categoryId: activeTask?.categoryId || null,
         };
-
         const isNewDay = prev.lastActiveDate !== dateStr;
         const prevBlocks = isNewDay ? 0 : prev.completedFocusBlocksToday;
-        const nextBlocks = status === 'completed' ? prevBlocks + 1 : prevBlocks;
+        return {
+          ...prev,
+          sessions: [...prev.sessions, record],
+          completedFocusBlocksToday: prevBlocks,
+          lastActiveDate: dateStr,
+        };
+      });
+      showToast(t(stateRef.current.settings.language, 'sessionCancelledNote'));
+    },
+    [showToast]
+  );
 
-        const nextTasks =
-          status === 'completed' && activeTask
+  const handleTimerComplete = useCallback(
+    (snapshot: TimerState, endedAt: Date) => {
+      const current = stateRef.current;
+      const settings = current.settings;
+      const completedMode = snapshot.mode;
+
+      if (settings.soundEnabled) {
+        playChime(completedMode === 'focus' ? 'focusEnd' : 'breakEnd', settings.soundVolume);
+      }
+
+      if (
+        settings.notificationsEnabled &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        new Notification(
+          completedMode === 'focus'
+            ? t(settings.language, 'focusCompletedTitle')
+            : t(settings.language, 'breakCompletedTitle'),
+          {
+            body:
+              completedMode === 'focus'
+                ? t(settings.language, 'focusCompletedBody')
+                : t(settings.language, 'breakCompletedBody'),
+          }
+        );
+      }
+
+      const startNextPhase = (nextMode: TimerMode, autoStart: boolean) => {
+        const duration = getModeDurationSeconds(nextMode, settings);
+        const now = Date.now();
+        const nextTimer: TimerState = {
+          mode: nextMode,
+          secondsLeft: duration,
+          phaseDurationSeconds: duration,
+          isRunning: autoStart,
+          endsAt: autoStart ? now + duration * 1000 : null,
+          sessionStartedAt:
+            nextMode === 'focus' && autoStart ? new Date(now).toISOString() : null,
+        };
+        timerRef.current = nextTimer;
+        setTimer(nextTimer);
+      };
+
+      if (completedMode === 'focus') {
+        const plannedMinutes = Math.max(1, Math.round(snapshot.phaseDurationSeconds / 60));
+        const startedAt = snapshot.sessionStartedAt
+          ? new Date(snapshot.sessionStartedAt)
+          : new Date(endedAt.getTime() - snapshot.phaseDurationSeconds * 1000);
+        const dateStr = getTodayStr(endedAt);
+
+        setState((prev) => {
+          const activeTask = prev.tasks.find((task) => task.id === prev.activeTaskId) ?? null;
+          const record: SessionRecord = {
+            id: makeId('sess'),
+            date: dateStr,
+            startedAt: startedAt.toISOString(),
+            endedAt: endedAt.toISOString(),
+            hourOfDay: startedAt.getHours(),
+            plannedMinutes,
+            actualMinutes: Math.max(1, Math.round(plannedMinutes)),
+            status: 'completed',
+            taskId: activeTask?.id ?? null,
+            taskTitle: activeTask?.title ?? null,
+            categoryId: activeTask?.categoryId || null,
+          };
+
+          const isNewDay = prev.lastActiveDate !== dateStr;
+          const prevBlocks = isNewDay ? 0 : prev.completedFocusBlocksToday;
+          const nextBlocks = prevBlocks + 1;
+
+          const nextTasks = activeTask
             ? prev.tasks.map((task) =>
                 task.id === activeTask.id
                   ? {
                       ...task,
                       completedPomodoros: task.completedPomodoros + 1,
                       completed: true,
-                      completedAt: endDate.toISOString(),
+                      completedAt: endedAt.toISOString(),
                     }
                   : task
               )
             : prev.tasks;
 
-        return {
-          ...prev,
-          tasks: nextTasks,
-          sessions: [...prev.sessions, record],
-          completedFocusBlocksToday: nextBlocks,
-          lastActiveDate: dateStr,
-        };
-      });
+          return {
+            ...prev,
+            tasks: nextTasks,
+            sessions: [...prev.sessions, record],
+            completedFocusBlocksToday: nextBlocks,
+            lastActiveDate: dateStr,
+          };
+        });
 
-      sessionStartRef.current = null;
+        showToast(t(settings.language, 'sessionCompletedNote'));
+
+        const nextCompletedCount = stateRef.current.completedFocusBlocksToday + 1;
+        const shouldLongBreak =
+          nextCompletedCount > 0 &&
+          nextCompletedCount % Math.max(1, settings.longBreakInterval) === 0;
+        startNextPhase(shouldLongBreak ? 'longBreak' : 'shortBreak', settings.autoStartBreaks);
+      } else {
+        setBreakCountsToday((prev) => ({
+          ...prev,
+          [completedMode]: prev[completedMode] + 1,
+        }));
+        startNextPhase('focus', settings.autoStartFocus);
+      }
     },
-    []
+    [showToast]
   );
 
-  const handleTimerComplete = useCallback(() => {
-    const completedMode = mode;
+  // Countdown driven by a real end timestamp so background throttling cannot drift it.
+  useEffect(() => {
+    if (!timer.isRunning || timer.endsAt === null) return;
+    const endsAt = timer.endsAt;
+    const duration = timer.phaseDurationSeconds;
 
-    if (state.settings.soundEnabled) {
-      playChime(completedMode === 'focus' ? 'focusEnd' : 'breakEnd', state.settings.soundVolume);
-    }
-
-    if (
-      state.settings.notificationsEnabled &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'granted'
-    ) {
-      new Notification(
-        completedMode === 'focus'
-          ? t(lang, 'focusCompletedTitle')
-          : t(lang, 'breakCompletedTitle'),
-        {
-          body:
-            completedMode === 'focus'
-              ? t(lang, 'focusCompletedBody')
-              : t(lang, 'breakCompletedBody'),
-        }
+    const update = () => {
+      const remaining = Math.max(
+        0,
+        Math.min(duration, Math.ceil((endsAt - Date.now()) / 1000))
       );
-    }
+      setTimer((prev) => {
+        if (!prev.isRunning || prev.endsAt !== endsAt || prev.secondsLeft === remaining) {
+          return prev;
+        }
+        return { ...prev, secondsLeft: remaining };
+      });
+    };
 
-    if (completedMode === 'focus') {
-      recordSessionIfNeeded('completed', state.settings.focusMinutes, state.settings.focusMinutes);
-      showToast(t(lang, 'sessionCompletedNote'));
+    update();
+    const id = window.setInterval(update, 250);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [timer.isRunning, timer.endsAt, timer.phaseDurationSeconds]);
 
-      const nextCompletedCount = state.completedFocusBlocksToday + 1;
-      const shouldLongBreak =
-        nextCompletedCount > 0 && nextCompletedCount % state.settings.longBreakInterval === 0;
-      const nextMode: TimerMode = shouldLongBreak ? 'longBreak' : 'shortBreak';
-      setMode(nextMode);
-      setSecondsLeft(getModeDurationSeconds(nextMode, state.settings));
-      setIsRunning(state.settings.autoStartBreaks);
-      sessionStartRef.current = state.settings.autoStartBreaks ? new Date() : null;
-    } else {
-      setBreakCountsToday((prev) => ({
-        ...prev,
-        [completedMode]: prev[completedMode] + 1,
-      }));
-      setMode('focus');
-      setSecondsLeft(getModeDurationSeconds('focus', state.settings));
-      setIsRunning(state.settings.autoStartFocus);
-      sessionStartRef.current = state.settings.autoStartFocus ? new Date() : null;
-    }
-  }, [mode, state.settings, state.completedFocusBlocksToday, lang, recordSessionIfNeeded, showToast]);
-
-  // Countdown tick — keep fresh interval across auto-started mode transitions
+  // Trigger completion once when the phase reaches zero (or on resume after expiry).
   useEffect(() => {
-    if (!isRunning) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isRunning, mode]);
-
-  // Trigger completion when seconds hit 0
-  const handledZeroRef = useRef(false);
-  useEffect(() => {
-    if (isRunning && secondsLeft === 0 && !handledZeroRef.current) {
-      handledZeroRef.current = true;
-      handleTimerComplete();
-    } else if (secondsLeft > 0) {
-      handledZeroRef.current = false;
-    }
-  }, [isRunning, secondsLeft, handleTimerComplete]);
-
-  const logCancelledIfElapsed = useCallback(() => {
-    if (mode !== 'focus') return;
-    const elapsedSec = totalSeconds - secondsLeft;
-    if (elapsedSec >= 60) {
-      recordSessionIfNeeded('cancelled', state.settings.focusMinutes, Math.floor(elapsedSec / 60));
-      showToast(t(lang, 'sessionCancelledNote'));
-    } else {
-      sessionStartRef.current = null;
-    }
-  }, [mode, totalSeconds, secondsLeft, recordSessionIfNeeded, state.settings.focusMinutes, showToast, lang]);
+    if (!timer.isRunning || timer.endsAt === null || timer.secondsLeft > 0) return;
+    if (completedEndsAtRef.current === timer.endsAt) return;
+    completedEndsAtRef.current = timer.endsAt;
+    handleTimerComplete(timer, new Date(timer.endsAt));
+  }, [timer, handleTimerComplete]);
 
   const handleToggleRun = useCallback(() => {
-    setIsRunning((prev) => {
-      if (!prev && !sessionStartRef.current && mode === 'focus') {
-        sessionStartRef.current = new Date();
+    setTimer((prev) => {
+      const now = Date.now();
+      if (prev.isRunning) {
+        const remaining =
+          prev.endsAt !== null
+            ? Math.max(
+                0,
+                Math.min(prev.phaseDurationSeconds, Math.ceil((prev.endsAt - now) / 1000))
+              )
+            : prev.secondsLeft;
+        if (remaining <= 0) return prev;
+        return { ...prev, isRunning: false, endsAt: null, secondsLeft: remaining };
       }
-      return !prev;
+
+      if (prev.secondsLeft <= 0) return prev;
+      return {
+        ...prev,
+        isRunning: true,
+        endsAt: now + prev.secondsLeft * 1000,
+        sessionStartedAt:
+          prev.mode === 'focus' && !prev.sessionStartedAt
+            ? new Date(now).toISOString()
+            : prev.sessionStartedAt,
+      };
     });
-  }, [mode]);
+  }, []);
 
   const handleReset = useCallback(() => {
-    logCancelledIfElapsed();
-    setIsRunning(false);
-    setSecondsLeft(getModeDurationSeconds(mode, state.settings));
-  }, [logCancelledIfElapsed, mode, state.settings]);
+    const current = timerRef.current;
+    logCancelledIfElapsed(current);
+    const duration = getModeDurationSeconds(current.mode, stateRef.current.settings);
+    const next: TimerState = {
+      mode: current.mode,
+      secondsLeft: duration,
+      phaseDurationSeconds: duration,
+      isRunning: false,
+      endsAt: null,
+      sessionStartedAt: null,
+    };
+    timerRef.current = next;
+    setTimer(next);
+  }, [logCancelledIfElapsed]);
 
   const handleModeChange = useCallback(
     (nextMode: TimerMode) => {
-      if (nextMode === mode) return;
-      if (isRunning) {
+      const current = timerRef.current;
+      if (nextMode === current.mode) return;
+      if (current.isRunning) {
+        const language = stateRef.current.settings.language;
         showToast(
-          lang === 'es'
+          language === 'es'
             ? 'Pausa el temporizador antes de cambiar de modo.'
             : 'Pause the timer before switching modes.'
         );
         return;
       }
-      logCancelledIfElapsed();
-      setIsRunning(false);
-      sessionStartRef.current = null;
-      setMode(nextMode);
-      setSecondsLeft(getModeDurationSeconds(nextMode, state.settings));
+      logCancelledIfElapsed(current);
+      const duration = getModeDurationSeconds(nextMode, stateRef.current.settings);
+      const next: TimerState = {
+        mode: nextMode,
+        secondsLeft: duration,
+        phaseDurationSeconds: duration,
+        isRunning: false,
+        endsAt: null,
+        sessionStartedAt: null,
+      };
+      timerRef.current = next;
+      setTimer(next);
     },
-    [mode, isRunning, lang, logCancelledIfElapsed, state.settings, showToast]
+    [logCancelledIfElapsed, showToast]
   );
 
   // Keyboard shortcuts: Space (Play/Pause), R (Reset), Esc (Close tasks drawer)
@@ -453,7 +574,7 @@ export default function App() {
 
   async function handleCopySummary() {
     const text = generateYouTubeSummary(
-      getTodayStr(),
+      todayStr,
       state.sessions,
       state.tasks,
       state.categories,
@@ -470,9 +591,14 @@ export default function App() {
   // Settings / Categories / Data handlers
   function handleSaveSettings(next: AppSettings) {
     setState((prev) => ({ ...prev, settings: next }));
-    if (!isRunning) {
-      setSecondsLeft(getModeDurationSeconds(mode, next));
-    }
+    setTimer((prev) => {
+      if (prev.isRunning) return prev;
+      const duration = getModeDurationSeconds(prev.mode, next);
+      if (prev.secondsLeft === duration && prev.phaseDurationSeconds === duration) {
+        return prev;
+      }
+      return { ...prev, secondsLeft: duration, phaseDurationSeconds: duration };
+    });
   }
 
   function handleAddCategory(name: string): boolean {
@@ -502,13 +628,19 @@ export default function App() {
     });
   }
 
+  const resetTimerToIdle = useCallback((settings: AppSettings) => {
+    const next = createIdleTimer('focus', settings);
+    completedEndsAtRef.current = null;
+    timerRef.current = next;
+    setTimer(next);
+  }, []);
+
   function handleImportBackup(jsonText: string) {
     const result = validateAndParseBackup(jsonText);
     if (!result.ok) return { ok: false as const };
+    stateRef.current = result.state;
     setState(result.state);
-    setIsRunning(false);
-    sessionStartRef.current = null;
-    setSecondsLeft(getModeDurationSeconds(mode, result.state.settings));
+    resetTimerToIdle(result.state.settings);
     return {
       ok: true as const,
       sessions: result.state.sessions.length,
@@ -522,26 +654,31 @@ export default function App() {
     const todayBlocks = demo.sessions.filter(
       (s) => s.date === today && s.status === 'completed'
     ).length;
-    setState((prev) => ({
-      ...prev,
+    const updated: AppState = {
+      ...stateRef.current,
       sessions: demo.sessions,
       tasks: demo.tasks,
       activeTaskId: demo.tasks[0]?.id ?? null,
       completedFocusBlocksToday: todayBlocks,
       lastActiveDate: today,
-    }));
+    };
+    stateRef.current = updated;
+    setState(updated);
+    resetTimerToIdle(updated.settings);
   }
 
   function handleClearAll() {
+    const previous = stateRef.current;
     const fresh = createInitialState();
-    setState((prev) => ({
-      ...fresh,
-      settings: { ...fresh.settings, theme: prev.settings.theme, language: prev.settings.language },
-    }));
-    setIsRunning(false);
-    sessionStartRef.current = null;
-    setMode('focus');
-    setSecondsLeft(fresh.settings.focusMinutes * 60);
+    const settings: AppSettings = {
+      ...fresh.settings,
+      theme: previous.settings.theme,
+      language: previous.settings.language,
+    };
+    const updated: AppState = { ...fresh, settings };
+    stateRef.current = updated;
+    setState(updated);
+    resetTimerToIdle(settings);
   }
 
   // Computed metrics for today

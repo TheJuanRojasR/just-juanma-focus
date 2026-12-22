@@ -4,6 +4,15 @@ export type Language = 'es' | 'en';
 export type SessionStatus = 'completed' | 'cancelled';
 export type ProductiveSlot = 'morning' | 'afternoon' | 'night';
 
+export interface TimerState {
+  mode: TimerMode;
+  secondsLeft: number;
+  phaseDurationSeconds: number;
+  isRunning: boolean;
+  endsAt: number | null; // epoch ms when the running phase ends
+  sessionStartedAt: string | null; // ISO string for the current focus session
+}
+
 export interface Category {
   id: string;
   name: string;

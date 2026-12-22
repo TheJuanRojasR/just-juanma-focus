@@ -10,6 +10,7 @@ Aplicación web minimalista de **Pomodoro + To-Do diario + Estadísticas histór
 - **Modo Grabación y OBS:** vista limpia sin distracciones desde el botón **Modo Grabación** o abriendo la URL con `?obs=1` para fondo transparente en OBS Browser Source.
 - **Persistencia local + Respaldo JSON:** todo se guarda automáticamente en `localStorage` (`jj_focus_v1`), con **Exportar / Importar JSON** validado y limpieza total con confirmación.
 - **Bilingüe y adaptable:** cambio instantáneo entre **ES / EN** y tema **Oscuro / Claro**.
+- **PWA instalable y offline:** incluye manifest, iconos y service worker para instalarla y seguir usándola sin conexión.
 
 ## Ejecutar en local
 
